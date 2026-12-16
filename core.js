@@ -46,11 +46,10 @@ export function clinical(data,y,m='',cat='',moment=''){
  const d=live(data),r=report(d,y,m,cat),within=x=>x>=r.from&&x<r.to
  const events=vals(d.cases).filter(x=>(!cat||cat===x.cat)&&(!moment||x.moment===moment)),inj=events.filter(x=>x.kind!=='Enfermedad'&&loss(x)),news=inj.filter(x=>within(x.start))
  const closed=news.filter(x=>x.end).map(duration).sort((a,b)=>a-b),n=closed.length
- const hours=vals(d.exposure).filter(x=>within(x.date)&&(!cat||x.cat===cat)&&(!moment||x.moment===moment)).reduce((a,x)=>a+x.min*x.count/60,0)
  const days=inj.reduce((s,x)=>s+Math.max(0,diff((x.absence||x.start)>r.from?(x.absence||x.start):r.from,[r.to,x.end||plus(today(),1)].sort()[0])),0)
  const roster=vals(d.players).filter(p=>membership(p).some(x=>x.active&&x.from<r.to&&(!x.to||x.to>r.from)&&(!cat||x.cat===cat)))
  const attended=roster.filter(p=>r.sessions.some(x=>d.cases[x.episode].player===p.id&&membership(p).some(z=>z.active&&z.from<=x.date&&(!z.to||z.to>x.date)&&(!cat||z.cat===cat))))
- return {...r,days,news,closed:news.filter(x=>x.end).sort((a,b)=>duration(a)-duration(b)),ill:events.filter(x=>x.kind==='Enfermedad'&&within(x.start)).length,open:news.length-n,mean:n?closed.reduce((a,b)=>a+b)/n:null,median:n?(closed[Math.floor(n/2)]+closed[Math.floor((n-1)/2)])/2:null,hours,inc:hours?1000*news.length/hours:null,burden:hours?1000*days/hours:null,coverage:roster.length?100*attended.length/roster.length:null}
+ return {...r,days,news,closed:news.filter(x=>x.end).sort((a,b)=>duration(a)-duration(b)),ill:events.filter(x=>x.kind==='Enfermedad'&&within(x.start)).length,open:news.length-n,mean:n?closed.reduce((a,b)=>a+b)/n:null,median:n?(closed[Math.floor(n/2)]+closed[Math.floor((n-1)/2)])/2:null,coverage:roster.length?100*attended.length/roster.length:null}
 }
 export const membership=p=>p.periods||[{from:'0001-01-01',cat:p.cat,active:p.active!==false}]
 export function demo(){

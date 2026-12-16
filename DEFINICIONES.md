@@ -1,4 +1,4 @@
-# Clínica SLQ v4 · Definiciones y métodos
+# Clínica SLQ v4.1 · Definiciones y métodos
 
 ## Qué se registra
 
@@ -13,9 +13,8 @@ El [consenso del COI de Bahr y colaboradores, 2020](https://doi.org/10.1136/bjsp
 ## Resumen
 
 - Jugadores y episodios atendidos cuentan personas y episodios distintos con sesión en el período. Atenciones cuenta sesiones. Cada jugador admite una sesión por fecha. La solicitud del seguro es otra unidad. Las visitas se atribuyen por su fecha y las cirugías por el tipo Cirugía.
-- Lesiones nuevas, gravedad, recuperación e incidencia usan lesiones con baja iniciadas en el filtro. Las enfermedades tienen un conteo separado. Las categorías se conservan por episodio. Las anulaciones y los registros dependientes de un episodio anulado se excluyen.
+- Lesiones nuevas, gravedad y recuperación usan lesiones con baja iniciadas en el filtro. Las enfermedades tienen un conteo separado. Las categorías se conservan por episodio. Las anulaciones y los registros dependientes de un episodio anulado se excluyen.
 - Para la media y la mediana se usa la duración completa de las lesiones iniciadas en el período que ya tienen alta. Con cantidad par de altas, la mediana promedia los dos valores centrales. Se indica el número de bajas abiertas de esa cohorte porque aún se desconoce su duración. Los rankings de duración también exigen alta.
-- Exposición en horas-jugador = suma de minutos × participantes / 60. Para duraciones distintas registra cada grupo de igual duración por separado. Incidencia = lesiones nuevas con baja × 1.000 / horas-jugador. Carga del período = días de baja por lesión dentro del período × 1.000 / horas-jugador. Esta última incluye días de casos iniciados antes del período. Se mantienen los mismos filtros en numerador y denominador. Con exposición cero se muestra una raya. Un momento desconocido aporta al total y queda fuera de los desgloses. El usuario debe completar la exposición para evitar tasas infladas. Estas son adaptaciones operativas de las medidas de frecuencia y carga del COI y su extensión de fútbol.
 - Cobertura = jugadores con al menos una atención durante su pertenencia activa / jugadores vigentes en algún momento del período × 100. Sin fechas históricas en v3 se supone el estado conocido desde el comienzo del historial. Los cambios posteriores generan intervalos. Un filtro de nombre reduce la población visible.
 - Temporada corresponde al año calendario. La diferencia absoluta es el valor actual menos el anterior. La variación relativa divide esa diferencia por el valor anterior y se expresa en porcentaje. Una base cero o ausente produce una raya. En cobertura, el cambio absoluto se interpreta en puntos porcentuales. La línea anual compara sesiones mensuales. Los porcentajes por tratamiento pueden sumar más de 100 %.
 

@@ -23,3 +23,5 @@ nav{overflow-x:auto;justify-content:flex-start}nav button{min-width:92px}button,
 
 .pending,#upgrade{width:100%;margin-top:10px}.pending{color:var(--bar)}header .status{max-width:52vw}input[type=checkbox]{min-width:24px}label:has(input[type=checkbox]){min-width:44px}nav button{flex-shrink:0}nav{justify-content:safe center}dialog code{user-select:all}.bar .row{flex-wrap:wrap}.dark .warning{color:#201600}.dark .danger{color:#ffc5c3}
 
+
+.roles{display:grid;gap:14px;margin-top:24px}.roles button{display:flex;align-items:center;justify-content:center;gap:12px;font-size:18px;min-height:64px}.roles svg{width:24px;height:24px}.gate .roles button:not(.primary){background:#142d50;color:#fff;border-color:#6983a4}nav button{min-width:0;flex:1;overflow-wrap:anywhere}@media(min-width:800px){nav button{max-width:210px}}

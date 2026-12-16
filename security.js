@@ -1,9 +1,9 @@
 import {derive,open,seal,raw,b64,random,key} from './storage.js'
 import {check} from './core.js'
-export async function wrap(v,secret,pin,phrase){
- check(/^\d{6}$/.test(pin)&&phrase.trim().length>=12,'Usa seis dígitos y una frase de al menos 12 caracteres')
- let salt=b64(random(16)),pinSalt=b64(random(16))
- return {rev:v?.rev||0,schema:4,salt,pinSalt,box:await seal(await derive(phrase,salt),secret),pinBox:await seal(await derive(pin,pinSalt),secret)}
+export async function wrap(v,secret,pin){
+ check(/^\d{6}$/.test(pin),'Usa seis dígitos')
+ let pinSalt=b64(random(16))
+ return {rev:v?.rev||0,schema:4,pinSalt,pinBox:await seal(await derive(pin,pinSalt),secret)}
 }
 export async function unlock(v,pin){
  return v.schema===4?open(await derive(pin,v.pinSalt),v.pinBox):open(await derive(pin,v.salt),v.box)

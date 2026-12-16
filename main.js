@@ -9,10 +9,10 @@ let cats=baseCats
 import {load,write,key,raw,b64,random,derive,seal,open} from './storage.js'
 import {download,exportFile,readFile} from './files.js'
 import {google,sync,rotate} from './sync.js'
-const $=s=>document.querySelector(s),app=$('#app'),dlg=$('dialog'),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),fmt=x=>x?esc(String(x).split('-').reverse().join('/')):'—',btn=(id,label,cls='')=>`<button type="button" class="${cls}" data-id="${esc(id)}">${label}</button>`,field=(name,label,value='',type='text',attrs='required')=>`<label>${label}<input name="${esc(name)}" type="${type}" value="${esc(value)}" ${attrs}></label>`,options=(list,value)=>list.map(a=>{let [v,l]=Array.isArray(a)?a:[a,a];return `<option value="${esc(v)}" ${v===value?'selected':''}>${esc(l)}</option>`}).join(''),select=(name,label,list,value)=>`<label>${label}<select required name="${esc(name)}">${options(list,value)}</select></label>`,panel=(title,x)=>'<section class="panel"><h2>'+title+'</h2>'+x+'</section>',actions=(...x)=>'<div class="actions">'+x.join('')+'</div>',mute=x=>'<span class="sub">'+x+'</span>',date=(n,l,x=today(),opt=false)=>field(n,l,x,'date',(opt?'':'required')+' max="'+today()+'"'),none=mute('Sin registros'),pages=['Resumen','Registro diario','Uso de seguro','Configuración','Instrucciones'],months='Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic'.split(' ')
+const $=s=>document.querySelector(s),app=$('#app'),dlg=$('dialog'),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),fmt=x=>x?esc(String(x).split('-').reverse().join('/')):'—',btn=(id,label,cls='')=>`<button type="button" class="${cls}" data-id="${esc(id)}">${label}</button>`,field=(name,label,value='',type='text',attrs='required')=>`<label>${label}<input name="${esc(name)}" type="${type}" value="${esc(value)}" ${attrs}></label>`,options=(list,value)=>list.map(a=>{let [v,l]=Array.isArray(a)?a:[a,a];return `<option value="${esc(v)}" ${v===value?'selected':''}>${esc(l)}</option>`}).join(''),select=(name,label,list,value)=>`<label>${label}<select required name="${esc(name)}">${options(list,value)}</select></label>`,panel=(title,x)=>'<section class="panel"><h2>'+title+'</h2>'+x+'</section>',actions=(...x)=>'<div class="actions">'+x.join('')+'</div>',mute=x=>'<span class="sub">'+x+'</span>',date=(n,l,x=today(),opt=false)=>field(n,l,x,'date',(opt?'':'required')+' max="'+today()+'"'),none=mute('Sin registros'),pages=['Resumen','Registro diario','Uso de seguro','Configuración'],months='Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic'.split(' ')
 const paths=['M3 20V9h4v11zM10 20V4h4v16zM17 20V12h4v8z','M5 4h14v17H5zM8 2v4m8-4v4M8 11h8m-8 5h6','M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 11h8m-4-4v8','M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-7 0v6','M3 4q4-2 9 1 5-3 9-1v16q-4-2-9 1-5-3-9-1zM12 5v16','M5 10h14v11H5zM8 10V7a4 4 0 018 0v3m-4 4v3']
 const icon=j=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="'+paths[j]+'"/></svg>'
-let vault,k,state,d,l,page=5,year=today().slice(0,4),month='',cat='',when=today(),query='',auth,working=false,status='',timer,last=Date.now(),submit,prepared,recovery,mode='',authorizing=false,printing=false
+let vault,k,state,d,l,page=4,year=today().slice(0,4),month='',cat='',when=today(),query='',auth,working=false,status='',timer,last=Date.now(),submit,prepared,recovery,mode='',authorizing=false,printing=false
 const pin=field('pin','PIN de seis dígitos','','password','required inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="off"')
 function theme(){document.documentElement.classList.toggle('dark',localStorage.theme==='oscuro'||(!localStorage.theme&&matchMedia('(prefers-color-scheme:dark)').matches))}
 theme()
@@ -22,24 +22,22 @@ dlg.innerHTML='<form><div class="row"><h2>'+title+'</h2>'+btn('close','Cerrar')+
 function gate(body,label,fn){app.innerHTML='<div class="gate"><article><img src="escudo.png" alt="San Luis"><br><small>San Luis de Quillota</small><h1>Clínica SLQ</h1>Fútbol formativo<form>'+body+'<div class="error" role="alert"></div><button class="primary">'+label+'</button></form></article></div>';submit=fn}
 import {wrap,unlock,usePass,register,throttle} from './security.js'
 const password=(n,t)=>field(n,t,'','password','required autocomplete="off"')
-const phraseField=password('phrase','Frase de acceso')
-const credentials=pin+field('repeat','Repite el PIN','','password','required inputmode="numeric" maxlength="6"')+phraseField+'<meter min="0" max="4" id="strength"></meter> <span id="grade">Mínimo 12 caracteres</span>'
-document.addEventListener('input',e=>{
- if(e.target.name==='phrase'&&$('#strength')){
- const s=e.target.value,n=Number(s.length>=8)+Number(s.length>=12)+Number(s.length>=18)+Number(/\d/.test(s)&&/\D/.test(s))
- $('#strength').value=n;$('#grade').textContent=['Muy corta','Corta','Regular','Buena','Larga y variada'][n]
- }
-})
+const credentials=pin+field('repeat','Repite el PIN','','password','required inputmode="numeric" maxlength="6"')
+const back=btn('roles','Volver a perfiles')
+function roles(){
+ submit=null
+ app.innerHTML='<div class="gate"><article><img src="escudo.png" alt="San Luis"><br><small>San Luis de Quillota</small><h1>Clínica SLQ</h1><p>Selecciona tu perfil</p><div class="roles">'+btn('kine',icon(2)+' Kinesiólogo','primary')+btn('coach',icon(0)+' Director técnico')+'</div></article></div>'
+}
 function setup(){
- if(!vault)return gate('<h2>Configura el dispositivo</h2>'+credentials+select('mode','Datos iniciales',[['demo','Probar con datos ficticios'],['blank','Comenzar sin datos'],['join','Conectar otro dispositivo o restaurar']])+field('secret','Clave de recuperación si ya tienes una','','text','autocomplete="off" autocapitalize="none"'),'Continuar',async a=>{
+ if(!vault)return gate(back+'<h2>Configura el dispositivo</h2>'+credentials+select('mode','Datos iniciales',[['demo','Probar con datos ficticios'],['blank','Comenzar sin datos'],['join','Conectar otro dispositivo o restaurar']])+field('secret','Clave de recuperación si ya tienes una','','text','autocomplete="off" autocapitalize="none"'),'Continuar',async a=>{
  check(a.pin===a.repeat,'Los PIN no coinciden')
  const secret=a.mode==='join'?a.secret.trim():b64(random(32))
  check(raw(secret).length===32,'Clave inválida')
- const record=await wrap(null,secret,a.pin,a.phrase)
- confirmKey(secret,async()=>{vault=record;k=await key(raw(secret));await persist(migrate({data:a.mode==='demo'?demo():empty(),sample:a.mode==='demo',queue:[],seen:[],conflicts:[],history:[],folder:'',backup:0}));start()})
+ const record=await wrap(null,secret,a.pin)
+ confirmKey(secret,async()=>{vault=record;k=await key(raw(secret));await persist(migrate({data:a.mode==='demo'?demo():empty(),sample:a.mode==='demo',queue:[],seen:[],conflicts:[],history:[],folder:'',backup:0}));start();if(window.PublicKeyCredential)dialog('Acceso diario',mute('Puedes activar Face ID o Touch ID en equipos compatibles. Si prefieres usar tu PIN, cierra esta ventana.')+btn('bio','Activar Face ID / Touch ID','primary'))})
  })
  const legacy=vault.schema!==4
- gate('<h2>'+(legacy?'Migrar desde v3':'Desbloquear')+'</h2>'+(legacy?field('pin','PIN anterior','','password','required inputmode="numeric" maxlength="4"'):pin)+mute('La espera entre intentos es local y se puede eludir.')+btn('reset','Usar clave de recuperación')+(vault.bio?btn('face','Face ID / Touch ID'):''),'Ingresar',async a=>{
+ gate(back+'<h2>'+(legacy?'Migrar desde v3':'Kinesiólogo')+'</h2>'+(legacy?field('pin','PIN anterior','','password','required inputmode="numeric" maxlength="4"'):pin)+mute('La espera entre intentos es local y se puede eludir.')+btn('reset','Usar clave de recuperación')+(vault.bio?btn('face','Face ID / Touch ID'):''),'Ingresar',async a=>{
  const secret=await throttle(()=>unlock(vault,a.pin))
  if(legacy)return upgrade(secret)
  await enter(secret)
@@ -51,17 +49,30 @@ function confirmKey(secret,fn){
 async function enter(secret,record){
  const cipher=await key(raw(secret)),next=migrate(await open(cipher,vault.payload))
  k=cipher
+ if(!record&&vault.schema===4&&(vault.box||vault.dt)){
+ record={...vault};delete record.salt;delete record.box
+ if(record.dt){
+ const dtKey=await key(raw(await open(cipher,record.dt.link)))
+ const view=await open(dtKey,record.dt.view)
+ if(view.log.length){
+ const before=structuredClone(next.data)
+ for(const event of view.log)next.data.audit[event.id]=event
+ audit(next.data,'Retorno a kinesiología',null)
+ next.queue.push(changes(before,next.data))
+ }
+ }
+ }
  if(record){const previous=vault;vault=record;try{await persist(next)}catch(e){vault=previous;throw e}}
  state=next;start()
 }
 function upgrade(secret){
  gate('<h2>Configura tu nuevo acceso</h2>'+credentials,'Guardar y abrir',async a=>{
  check(a.pin===a.repeat,'Los PIN no coinciden')
- await enter(secret,await wrap(vault,secret,a.pin,a.phrase))
+ await enter(secret,await wrap(vault,secret,a.pin))
  })
 }
 function protectedAction(title,fn){
- dialog(title,phraseField,'Continuar',async a=>fn(await throttle(async()=>open(await derive(a.phrase,vault.salt),vault.box)),a))
+ dialog(title,pin,'Continuar',async a=>fn(await throttle(()=>unlock(vault,a.pin)),a))
 }
 function reveal(secret){
  dialog('Clave de recuperación','<p>Se ocultará en 30 segundos.</p><code style="overflow-wrap:anywhere">'+esc(secret)+'</code>')
@@ -73,17 +84,57 @@ function audit(z,action,before,actor='Kinesiólogo'){
  let id=uid()
  z.audit[id]={id,actor,action,at:new Date().toISOString(),before}
 }
-async function logEvent(action,actor){const data=structuredClone(state.data);audit(data,action,null,actor);await persist({...state,data,queue:[...state.queue,changes(state.data,data)]})}
-let technical=[]
-function technicalHome(){
- app.innerHTML='<div class="wrap">'+searchBar()+home()+'</div>'
+let technical=[],dtKey,dtView
+async function logEvent(action,actor){
+ if(tech){
+ const entry={id:uid(),actor:'Director técnico',action,at:new Date().toISOString(),before:null}
+ const next={...dtView,log:[...dtView.log,entry]}
+ const record={...vault,dt:{...vault.dt,view:await seal(dtKey,next)}}
+ await write(record);vault=record;dtView=next
+ return
+ }
+ const data=structuredClone(state.data);audit(data,action,null,actor)
+ await persist({...state,data,queue:[...state.queue,changes(state.data,data)]})
 }
-async function switchRole(){
- if(!tech){technical=reduced(live(state.data));search=cat=color='';await logEvent('Ingreso a técnico');tech=true;auth=null;technicalHome()}
- else{await logEvent('Retorno a kinesiología');tech=false;technical=[];search=cat=color='';render()}
+function technicalHome(){
+ app.innerHTML='<div class="wrap"><h2>Director técnico</h2>'+mute('Actualización local · '+esc(new Date(dtView.at).toLocaleString('es-CL')))+searchBar()+home()+'</div>'
+}
+function coachGate(){
+ if(!vault?.dt)return gate('<h2>Director técnico</h2><p>El kinesiólogo debe habilitar este dispositivo en Configuración → Modo D.T.</p>','Volver a perfiles',roles)
+ gate(back+'<h2>Director técnico</h2>'+pin,'Ingresar',async a=>{
+ const bytes=await throttle(async()=>open(await derive(a.pin,vault.dt.salt),vault.dt.box))
+ await showTeam(await key(raw(bytes)))
+ })
+}
+async function showTeam(cipher){
+ dtKey=cipher;dtView=await open(dtKey,vault.dt.view)
+ technical=dtView.players;cats=dtView.categories;search=cat=color='';tech=true;auth=null
+ k=d=l=state=null;submit=null
+ dlg.close();dlg.replaceChildren();app.replaceChildren()
+ technicalHome()
+ await logEvent('Ingreso a modo D.T.')
+}
+async function coachSettings(reset=false){
+ const create=reset||!vault.dt
+ const fields=create?field('coachPin','PIN del director técnico','','password','required inputmode="numeric" pattern="[0-9]{6}" maxlength="6"')+field('confirmCoach','Repite el PIN del D.T.','','password','required inputmode="numeric" maxlength="6"'):btn('coach-reset','Cambiar PIN del D.T.')+btn('coach-disable','Deshabilitar acceso D.T.')
+ dialog('Modo D.T.',mute('Autoriza con tu PIN de kinesiólogo. El director técnico verá la disponibilidad guardada en este equipo.')+pin+fields,create?'Habilitar y abrir':'Abrir disponibilidad',async a=>{
+ await throttle(()=>unlock(vault,a.pin))
+ let cipher
+ if(create){
+ check(a.coachPin===a.confirmCoach&&a.coachPin!==a.pin,'Los PIN del D.T. deben coincidir y ser distintos al PIN clínico.')
+ const bytes=random(32),salt=b64(random(16));cipher=await key(bytes)
+ vault.dt={salt,box:await seal(await derive(a.coachPin,salt),b64(bytes)),link:await seal(k,b64(bytes))}
+ }else cipher=await key(raw(await open(k,vault.dt.link)))
+ await logEvent(create?'Habilitar acceso D.T.':'Cambio a modo D.T.')
+ await showTeam(cipher)
+ })
 }
 function start(){recovery=null;last=Date.now();navigator.storage?.persist?.().catch(()=>{});render()}
-async function persist(next){let record={...vault,payload:await seal(k,next)};await write(record);vault=record;state=next;d=live(state.data);cats=categories(d);l={...d.settings.lists,cats:cats.filter(c=>!d.settings.retired?.includes(c))};if(search){const players=Object.fromEntries(Object.entries(d.players).filter(([,p])=>matches(p)));const cases=Object.fromEntries(Object.entries(d.cases).filter(([,x])=>players[x.player]));const subset=t=>Object.fromEntries(Object.entries(t).filter(([,x])=>cases[x.episode]));d={...d,players,cases,sessions:subset(d.sessions),visits:subset(d.visits)}}}
+async function persist(next){let record={...vault,payload:await seal(k,next)};if(record.dt){
+ const dtCipher=await key(raw(await open(k,record.dt.link)))
+ record.dt={...record.dt,view:await seal(dtCipher,{players:reduced(live(next.data)),categories:categories(next.data),at:Date.now(),log:[]})}
+ }
+ await write(record);vault=record;state=next;d=live(state.data);cats=categories(d);l={...d.settings.lists,cats:cats.filter(c=>!d.settings.retired?.includes(c))};if(search){const players=Object.fromEntries(Object.entries(d.players).filter(([,p])=>matches(p)));const cases=Object.fromEntries(Object.entries(d.cases).filter(([,x])=>players[x.player]));const subset=t=>Object.fromEntries(Object.entries(t).filter(([,x])=>cases[x.episode]));d={...d,players,cases,sessions:subset(d.sessions),visits:subset(d.visits)}}}
 function lock(){auth=null;state=k=d=l=submit=prepared=recovery=null;dlg.close();dlg.innerHTML='';app.innerHTML='';location.reload()}
 async function update(fn){
  let data=structuredClone(state.data);fn(data)
@@ -129,27 +180,20 @@ function summary(){
  '<div class="filters"><input aria-label="Año" id="year" type="number" min="1901" max="9998" value="'+year+'"><select id="month" aria-label="Mes">'+options([['','Todo el año'],...months.map((m,j)=>[String(j+1).padStart(2,'0'),m])],month)+'</select><select id="cat" aria-label="Categoría">'+options([['','Todas'],...cats],cat)+'</select></div>'+statistics()+'<div class="grid">'+active()+panel('Atenciones por mes · '+year,'<div class="bars">'+freq.map((x,j)=>'<div>'+x+'<i style="height:'+Math.round(105*x/Math.max(1,...freq))+'px"></i>'+months[j]+'</div>').join('')+'</div>')+
  bars('Lesiones por categoría',countBy(n,a=>a.cat),n.length)+bars('Lesiones por diagnóstico',countBy(n,a=>a.group),n.length)+bars('Más lesiones · 5 jugadores',countBy(n,a=>d.players[a.player].name+' · '+a.cat).slice(0,5),n.length)+bars('Tratamientos por sesión',countBy(s.flatMap(a=>a.tx),x=>x),s.length)+bars('Recuperaciones más largas',rank([...r.closed].reverse()),0,' días')+bars('Recuperaciones más breves',rank(r.closed),0,' días')+bars('Seguro por tipo de visita',countBy(v,a=>a.type),v.length)+bars('Diagnósticos específicos',countBy(n,a=>a.dx),n.length)+bars('Días en tratamiento activo hoy',vals(d.cases).filter(a=>!a.end&&(!cat||cat===a.cat)).map(a=>[d.players[a.player].name+' · '+a.cat,duration(a)]).sort((a,b)=>b[1]-a[1]).slice(0,5),0,' días')+'</div>'
 }
-function shortcuts(){return actions(btn('new','＋ Nueva atención','primary'),btn('request','＋ Nueva solicitud','deep'),btn('print','Informes PDF'),btn('quick','En grupo'),btn('exposure','Exposición'))}
+function shortcuts(){return actions(btn('new','＋ Nueva atención','primary'),btn('request','＋ Nueva solicitud','deep'),btn('print','Informes PDF'),btn('quick','En grupo'))}
 function daily(){
  const rows=vals(d.sessions).filter(x=>x.date===when),t=[...new Set([...l.tx,...rows.flatMap(x=>x.tx)])]
  return '<h1>Registro diario</h1>'+shortcuts()+date('when','Fecha de atención',when)+panel(rows.length+' jugadores atendidos','<div class="scroll"><table><thead><tr>'+['Jugador','Categoría','Diagnóstico','Inicio','Alta','Días de baja',...t,'Notas'].map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(x=>{let a=d.cases[x.episode];return '<tr><td>'+btn('edit:'+x.id,name(a.player))+'</td>'+[a.cat,a.dx,fmt(a.start),fmt(a.end),duration(a)].map(z=>'<td>'+esc(z)+'</td>').join('')+t.map(z=>'<td class="mark">'+(x.tx.includes(z)?'x':'')+'</td>').join('')+'<td>'+esc(x.notes)+'</td></tr>'}).join('')+'</tbody></table></div>'+mute('Toca el nombre para editar. Desliza la tabla para ver todos los tratamientos.'))+active()+panel('Historial',vals(d.sessions).sort((a,b)=>b.date.localeCompare(a.date)).map(x=>line(fmt(x.date)+' · '+name(d.cases[x.episode].player),esc(x.tx.join(', ')),btn('edit:'+x.id,'Editar'))).join('')||none)
 }
 function insurance(){return '<h1>Uso de seguro</h1>'+shortcuts()+'<br>'+panel('Solicitudes por fecha',ordered(vals(d.visits)).map(a=>line(fmt(a.date)+' · '+name(d.cases[a.episode].player),'N.º '+esc(a.number)+' · '+esc(a.type)+'<br>'+esc(a.facility||'')+mute(esc(visitNotes(a)))+mute(esc(a.closed||'Pendiente')+' · Documentación '+esc(a.docs||'pendiente')),actions(btn('visit:'+a.id,'Editar'),btn('record:'+d.cases[a.episode].player,'Historial')))).join('')||none)}
 function settingsPage(){
- return '<h1>Configuración</h1><div class="grid">'+panel('Nóminas por categoría','<div class="row"><img class="shirt" src="camiseta.webp" alt="Camiseta de San Luis">'+btn('player','＋ Agregar jugador','primary')+'</div><label>Importar nómina TXT<input id="roster" type="file" accept=".txt,text/plain"></label>'+btn('template','Descargar ejemplo TXT')+mute('Nombre, apellido y categoría. Solo se guarda la inicial del apellido.')+cats.map(c=>{let ps=allPlayers().filter(a=>a.cat===c);return '<details><summary>'+c+' · '+ps.length+'</summary>'+ps.map(a=>line(esc(a.name),'',btn('player:'+a.id,'Editar'))).join('')+'</details>'}).join('')+'<details><summary>Inactivos · '+(vals(d.players).length-allPlayers().length)+'</summary>'+vals(d.players).filter(p=>p.active===false).map(p=>line(esc(p.name),esc(p.cat),btn('player:'+p.id,'Editar'))).join('')+'</details>')+panel('Cuenta y apariencia',actions(btn('theme','Tema '+(document.documentElement.classList.contains('dark')?'claro':'oscuro')),btn('lock','Bloquear'),btn('lists','Editar listas'),btn('protocol','Protocolo y catálogos'),btn('season','Cambiar temporada'),btn('removed','Anulados'),btn('audit','Bitácora'),btn('technical','Modo técnico'),btn('showkey','Ver clave de recuperación'),btn('bio','Activar Face ID / Touch ID'),btn('rotate','Rotar clave'),btn('relink','Vincular clave nueva'),btn('compact','Compactar Drive'))+'<hr>'+field('client','ID de cliente de Google',localStorage.client||'','text','placeholder="…apps.googleusercontent.com"')+actions(btn('connect','Conectar Google','primary'),btn('sync','Sincronizar'),btn('out','Cerrar sesión de Google'))+mute('Respaldo semanal al sincronizar. Último respaldo: '+(state.backup?new Date(state.backup).toLocaleDateString('es-CL'):'ninguno')))+panel('Archivos',actions(btn('print','Informes PDF'),btn('xlsx','Excel'),btn('csv','CSV diario'),btn('csvS','CSV seguro'),btn('backup','Respaldo cifrado'))+'<label>Importar Excel, CSV o respaldo<input type="file" id="file" accept=".xlsx,.csv,.json"></label>'+mute('Excel y CSV se descargan sin cifrado.'))+panel('Sincronización',indicator()+'<p>'+state.queue.length+' cambios pendientes</p><div id="compare"></div>'+mute('Versión 4 · Última sincronización correcta '+(state.lastSync?new Date(state.lastSync).toLocaleString('es-CL'):'sin confirmar'))+(state.issue?'<p class="warning">'+esc(state.issue)+'</p>':'')+state.conflicts.map((x,j)=>line('Conflicto '+(j+1),esc(x.reason),btn('resolve:'+j,'Revisar'))).join('')+mute(state.history.length+' versiones archivadas en el respaldo local'))+'</div>'
+ return '<h1>Configuración</h1><div class="grid">'+panel('Nóminas por categoría','<div class="row"><img class="shirt" src="camiseta.webp" alt="Camiseta de San Luis">'+btn('player','＋ Agregar jugador','primary')+'</div><label>Importar nómina TXT<input id="roster" type="file" accept=".txt,text/plain"></label>'+btn('template','Descargar ejemplo TXT')+mute('Nombre, apellido y categoría. Solo se guarda la inicial del apellido.')+cats.map(c=>{let ps=allPlayers().filter(a=>a.cat===c);return '<details><summary>'+c+' · '+ps.length+'</summary>'+ps.map(a=>line(esc(a.name),'',btn('player:'+a.id,'Editar'))).join('')+'</details>'}).join('')+'<details><summary>Inactivos · '+(vals(d.players).length-allPlayers().length)+'</summary>'+vals(d.players).filter(p=>p.active===false).map(p=>line(esc(p.name),esc(p.cat),btn('player:'+p.id,'Editar'))).join('')+'</details>')+panel('Cuenta y apariencia',actions(btn('theme','Tema '+(document.documentElement.classList.contains('dark')?'claro':'oscuro')),btn('lock','Bloquear'),btn('lists','Editar listas'),btn('protocol','Protocolo y catálogos'),btn('season','Cambiar temporada'),btn('removed','Anulados'),btn('audit','Bitácora'),btn('showkey','Ver clave de recuperación'),btn('bio','Activar Face ID / Touch ID'),btn('rotate','Rotar clave'),btn('relink','Vincular clave nueva'),btn('compact','Compactar Drive'))+'<hr>'+field('client','ID de cliente de Google',localStorage.client||'','text','placeholder="…apps.googleusercontent.com"')+actions(btn('connect','Conectar Google','primary'),btn('technical','Modo D.T.','deep'),btn('sync','Sincronizar'),btn('out','Cerrar sesión de Google'))+mute('Respaldo semanal al sincronizar. Último respaldo: '+(state.backup?new Date(state.backup).toLocaleDateString('es-CL'):'ninguno')))+panel('Archivos',actions(btn('print','Informes PDF'),btn('xlsx','Excel'),btn('csv','CSV diario'),btn('csvS','CSV seguro'),btn('backup','Respaldo cifrado'))+'<label>Importar Excel, CSV o respaldo<input type="file" id="file" accept=".xlsx,.csv,.json"></label>'+mute('Excel y CSV se descargan sin cifrado.'))+panel('Sincronización',indicator()+'<p>'+state.queue.length+' cambios pendientes</p><div id="compare"></div>'+mute('Versión 4.1 · Última sincronización correcta '+(state.lastSync?new Date(state.lastSync).toLocaleString('es-CL'):'sin confirmar'))+(state.issue?'<p class="warning">'+esc(state.issue)+'</p>':'')+state.conflicts.map((x,j)=>line('Conflicto '+(j+1),esc(x.reason),btn('resolve:'+j,'Revisar'))).join('')+mute(state.history.length+' versiones archivadas en el respaldo local'))+'</div>'
 }
-function help(){return '<h1>Instrucciones</h1>'+[
-['1. Prepara tu nómina','Sal de la demostración. En Configuración importa el TXT con nombre, apellido y categoría. Usa la opción de inactivar ausentes solo con nóminas completas. Si coinciden en la misma categoría, revisa la nómina antes de guardar.'],
-['2. Registra la atención','Usa Nueva atención para iniciar una lesión. Continúa desde En tratamiento y marca todas las prestaciones. El alta se puede fechar hoy o en un día anterior. Cada recaída empieza otra lesión.'],
-['3. Activa el seguro','Abre Nueva solicitud y selecciona el episodio. Registra primero la sala de urgencias y luego cada visita con su propia solicitud. Anota el establecimiento y detalla los exámenes en Notas.'],
-['4. Lee el resumen','La baja incluye el inicio y excluye el día del alta. Sin alta se cuenta hasta hoy. Los episodios atendidos tienen sesión dentro del período. Los rankings usan lesiones iniciadas en el período y comparan duraciones completas solo con alta. Se muestran hasta cinco resultados por ranking. Los porcentajes usan lesiones nuevas, sesiones o visitas según el gráfico. Varias marcas pueden superar el 100 %.'],
-['5. Respalda y sincroniza','Guarda la clave de recuperación fuera del teléfono. Conecta Google desde Configuración. En otro dispositivo elige Conectar otro dispositivo e ingresa la misma clave. Si se vence el acceso, vuelve a conectar. No borres datos del navegador con cambios pendientes.'],
-['6. Privacidad','Evita identificadores en las notas y exámenes. Usa el candado para salir. Al ocultar la app se bloquea. El PIN protege la apertura local, pero tiene solo 10.000 combinaciones. Resguarda el dispositivo y los archivos exportados.']].map(([a,b])=>panel(a,b)).join('')}
 function indicator(){return !navigator.onLine?'Sin conexión · guardado en este dispositivo'+(state.queue.length?' · '+state.queue.length+(state.queue.length===1?' cambio pendiente':' cambios pendientes'):''):state.sample?'Demostración':state.conflicts.length?'Revisar conflictos':status||(!auth?'Conectar Google'+(state.queue.length?' · '+state.queue.length:''):state.queue.length?state.queue.length+(state.queue.length===1?' cambio pendiente':' cambios pendientes'):'Sincronizado')}
 function render(){
  if(tech)return technicalHome()
  d=live(state.data);cats=categories(d);l={...d.settings.lists,cats:cats.filter(c=>!d.settings.retired?.includes(c))};if(search){const players=Object.fromEntries(Object.entries(d.players).filter(([,p])=>matches(p)));const cases=Object.fromEntries(Object.entries(d.cases).filter(([,x])=>players[x.player]));const subset=t=>Object.fromEntries(Object.entries(t).filter(([,x])=>cases[x.episode]));d={...d,players,cases,sessions:subset(d.sessions),visits:subset(d.visits)}}
- app.innerHTML='<header><div class="brand"><img src="escudo.png" alt=""><div>Clínica SLQ<small>San Luis de Quillota</small></div></div><div class="actions">'+btn('status','● '+esc(indicator()),'status')+btn('lock',icon(5)+'<span class="sr">Bloquear</span>')+'</div></header><nav>'+[...pages,'Plantel'].map((a,j)=>btn('page:'+j,icon(j)+a,j===page?'active':'')).join('')+'</nav><div class="wrap"><div id="risks"></div>'+searchBar()+(state.sample?'<div class="warning row">Datos ficticios'+btn('clear','Salir de la demo')+'</div>':'')+(state.conflicts.length?'<div class="warning">Hay versiones por revisar en Configuración.</div>':'')+[summary,daily,insurance,settingsPage,help,home][page]()+'</div>';if(page===3)compare();risk()
+ app.innerHTML='<header><div class="brand"><img src="escudo.png" alt=""><div>Clínica SLQ<small>San Luis de Quillota</small></div></div><div class="actions">'+btn('status','● '+esc(indicator()),'status')+btn('lock',icon(5)+'<span class="sr">Bloquear</span>')+'</div></header><nav>'+[...pages,'Plantel'].map((a,j)=>btn('page:'+j,icon(j)+a,j===page?'active':'')).join('')+'</nav><div class="wrap"><div id="risks"></div>'+searchBar()+(state.sample?'<div class="warning row">Datos ficticios'+btn('clear','Salir de la demo')+'</div>':'')+(state.conflicts.length?'<div class="warning">Hay versiones por revisar en Configuración.</div>':'')+[summary,daily,insurance,settingsPage,home][page]()+'</div>';if(page===3)compare();risk()
 }
 async function compare(){
  const node=$('#compare')
@@ -233,27 +277,27 @@ async function click(cmd){
  if(working)return notice('Espera a que termine la sincronización.')
  if(op==='relink'){
  check(auth&&!state.sample,'Conecta Google primero')
- return dialog('Vincular después de rotar',phraseField+pin+password('next','Nueva clave de recuperación del otro equipo'),'Comprobar y vincular',async a=>{
- await throttle(async()=>check(await open(await derive(a.phrase,vault.salt),vault.box)===await unlock(vault,a.pin),'Acceso inválido'))
+ return dialog('Vincular después de rotar',pin+password('next','Nueva clave de recuperación del otro equipo'),'Comprobar y vincular',async a=>{
+ await throttle(()=>unlock(vault,a.pin))
  const secret=a.next.trim(),newKey=await key(raw(secret)),folder=await auth.folder(state.folder)
  const latest=(await auth.list(folder)).filter(x=>x.name.startsWith('snapshot-')).sort((a,b)=>b.createdTime.localeCompare(a.createdTime))[0]
  check(latest,'Falta la instantánea de rotación')
  const snap=await open(newKey,await auth.read(latest.id))
  check(snap.schema===4,'Verifica la carpeta')
  const next=await sync(auth,newKey,{...state,snapshot:'',folder})
- const record=await wrap(vault,secret,a.pin,a.phrase);record.payload=await seal(newKey,next);await write(record)
+ const record=await wrap(vault,secret,a.pin);record.payload=await seal(newKey,next);await write(record)
  state=next;vault=record;k=newKey;status=''
  })
  }
  if(op==='rotate'||op==='compact'){
  check(auth&&navigator.onLine&&!state.sample,'Conecta Google primero')
  if(op==='compact')return protectedAction('Crear instantánea y descartar lotes anteriores',async()=>{check(!state.conflicts.length,'Resuelve los conflictos primero.');await persist(await sync(auth,k,state,true))})
- return dialog('Rotar clave',phraseField+pin+mute('Sincroniza ambos equipos primero. Los demás dispositivos deberán volver a vincularse. Se desactiva la biometría local.'),'Generar nueva clave',async a=>{
- await throttle(async()=>{const prev=await open(await derive(a.phrase,vault.salt),vault.box);check(prev===await unlock(vault,a.pin),'PIN incorrecto')})
+ return dialog('Rotar clave',pin+mute('Sincroniza ambos equipos primero. Los demás dispositivos deberán volver a vincularse. Se desactiva la biometría local.'),'Generar nueva clave',async a=>{
+ await throttle(()=>unlock(vault,a.pin))
  const secret=b64(random(32))
  dialog('Guarda la nueva clave','<code style="overflow-wrap:anywhere">'+esc(secret)+'</code>'+field('suffix','Últimos 6 caracteres'),'Rotar y subir instantánea',async x=>{
  check(x.suffix===secret.slice(-6),'Los caracteres no coinciden')
- const record=await wrap(vault,secret,a.pin,a.phrase),newKey=await key(raw(secret))
+ const record=await wrap(vault,secret,a.pin),newKey=await key(raw(secret))
  await logEvent('Rotación de clave')
  const next=await rotate(auth,k,state,newKey)
  record.rev=vault.rev;record.payload=await seal(newKey,next);await write(record)
@@ -261,11 +305,16 @@ async function click(cmd){
  })
  })
  }
- if(op==='face'){try{await enter(await open(await usePass(vault.bio),vault.bio.box))}catch{notice('Biometría no disponible. Usa tu PIN.')}return}
- if(op==='reset')return gate(password('secret','Clave de recuperación'),'Recuperar acceso',async a=>{
+ if(op==='face'){working=authorizing=true;try{await enter(await open(await usePass(vault.bio),vault.bio.box))}catch{notice('Biometría no disponible. Usa tu PIN.')}finally{working=authorizing=false}return}
+ if(op==='reset')return gate(back+password('secret','Clave de recuperación'),'Recuperar acceso',async a=>{
  await throttle(async()=>open(await key(raw(a.secret.trim())),vault.payload));upgrade(a.secret.trim())
  })
- if(op==='leave'||op==='technical')return protectedAction('Cambio de rol',switchRole)
+ if(op==='leave')return lock()
+ if(op==='roles')return roles()
+ if(op==='kine')return setup()
+ if(op==='coach')return coachGate()
+ if(op==='technical'||op==='coach-reset')return coachSettings(op==='coach-reset')
+ if(op==='coach-disable')return protectedAction('Deshabilitar acceso técnico',async()=>{delete vault.dt;await logEvent('Deshabilitar acceso técnico')})
  if(op==='showkey')return protectedAction('Ver clave de recuperación',reveal)
  if(op==='bio')return protectedAction('Activar biometría',async secret=>{authorizing=true;try{vault.bio=await register(secret);await persist(state)}finally{authorizing=false}})
  if(op==='audit')return dialog('Bitácora',vals(d.audit).sort((a,b)=>b.at.localeCompare(a.at)).map(x=>'<details><summary>'+esc(x.actor+' · '+x.action+' · '+new Date(x.at).toLocaleString('es-CL'))+'</summary><pre>'+esc(JSON.stringify(x.before,null,2))+'</pre></details>').join('')||none)
@@ -278,7 +327,6 @@ async function click(cmd){
  if(op==='quick')return quick(id)
  if(op==='force')return force(id)
  if(op==='season')return season()
- if(op==='exposure')return exposure()
  if(op==='info')return dialog(...defs[id])
  if(op==='meaning')return dialog('Disponibilidad','Disponibles sobre nómina activa visible. Limitado incluye restricciones y fases 5 en adelante sin alta. Baja corresponde a las fases iniciales. El ajuste manual predomina.')
  if(op==='pending')return pendingList()
@@ -360,12 +408,12 @@ document.addEventListener('change',async e=>{
 for(let t of ['pointerdown','keydown','touchstart','scroll'])addEventListener(t,()=>{last=Date.now()},{passive:true})
 function idle(){}
 setInterval(()=>{if(!document.hidden)runSync()},45000)
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&state&&!authorizing&&!printing)lock();else if(!document.hidden)runSync()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(state||tech)&&!authorizing&&!printing)lock();else if(!document.hidden)runSync()})
 addEventListener('focus',()=>{idle();if(auth&&Date.now()-(state?.lastSync||0)>5000)runSync()})
 addEventListener('online',()=>{statusUpdate();runSync()});addEventListener('offline',statusUpdate)
 addEventListener('pageshow',e=>{if(e.persisted)lock()})
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(trackVersion).catch(()=>notice('No se instaló el modo sin conexión.'))
-try{vault=await load();setup()}catch{app.textContent='No se pudo abrir el almacenamiento local. Verifica los permisos de Safari.'}
+try{vault=await load();roles()}catch{app.textContent='No se pudo abrir el almacenamiento local. Verifica los permisos de Safari.'}
 
 const optional=(n,t,items,v)=>select(n,t,[['','Sin indicar'],...items],v).replace('required','')
 const num=(n,t,v,max=10)=>field(n,t,v,'number','min="0" step="any" max="'+max+'"')
@@ -388,7 +436,7 @@ function bodyMap(){
 }
 function rehab(ep={},x={}){
  const cfg=config(d),g=progress(d,ep,x.date||'9999')
- return '<div id="evaluation">'+optional('evaluation','Evaluación en',['Entrenamiento','Partido'],x.evaluation)+'</div><details><summary>Fase, dolor, pruebas y carga</summary>'+optional('phase','Fase',phases(d,ep).map((p,i)=>[String(i+1),(i+1)+' · '+p.title]),String(x.phase||g.last?.phase||''))+'<div id="criteria"></div>'+field('reason','Motivo de ajuste de fase',x.reason,'text','')+num('rest','Dolor en reposo (0–10)',x.rest)+num('pain','Dolor en actividad (0–10)',x.pain)+optional('test','Prueba',cfg.tests,x.test)+num('healthy','Lado sano',x.healthy,99999)+num('injured','Lado lesionado',x.injured,99999)+'<output id="lsi"></output>'+num('rpe','Esfuerzo RPE (0–10)',x.rpe)+num('minutes','Minutos',x.minutes,1440)+field('follow','Próximo test',x.follow,'date','')+'</details>'
+ return '<div id="evaluation">'+optional('evaluation','Evaluación en',['Entrenamiento','Partido'],x.evaluation)+'</div><details><summary>Fase, dolor, pruebas y esfuerzo</summary>'+optional('phase','Fase',phases(d,ep).map((p,i)=>[String(i+1),(i+1)+' · '+p.title]),String(x.phase||g.last?.phase||''))+'<div id="criteria"></div>'+field('reason','Motivo de ajuste de fase',x.reason,'text','')+num('rest','Dolor en reposo (0–10)',x.rest)+num('pain','Dolor en actividad (0–10)',x.pain)+optional('test','Prueba',cfg.tests,x.test)+num('healthy','Lado sano',x.healthy,99999)+num('injured','Lado lesionado',x.injured,99999)+'<output id="lsi"></output>'+num('rpe','Esfuerzo RPE (0–10)',x.rpe)+num('minutes','Minutos',x.minutes,1440)+field('follow','Próximo test',x.follow,'date','')+'</details>'
 }
 function wireRehab(ep={},x={}){
  const f=dlg.querySelector('form'),el=f.elements
@@ -435,7 +483,7 @@ function home(){
  let list=tech?technical:reduced(d).map((p,i)=>({...p,player:allPlayers()[i]}))
  list=list.filter(p=>(!cat||p.cat===cat)&&matches(p)).sort((a,b)=>colors.indexOf(a.color)-colors.indexOf(b.color))
  let count=(items,c)=>items.filter(p=>p.color===c).length
- return '<h1>Disponibilidad del plantel</h1>'+ (tech?actions(btn('leave','Volver a kinesiología'),btn('print','Informe técnico'),btn('lock','Bloquear')):shortcuts()+btn('pending','Pendientes · '+reminders().length,'pending'))+
+ return '<h1>Disponibilidad del plantel</h1>'+ (tech?actions(btn('leave','Cambiar perfil'),btn('print','Informe técnico'),btn('lock','Bloquear')):shortcuts()+btn('pending','Pendientes · '+reminders().length,'pending'))+
  '<div class="filters"><select aria-label="Categoría" id="cat">'+options([['','Todas'],...cats],cat)+'</select><select id="color" aria-label="Estado">'+options([['','Todos'],...colors],color)+'</select></div>'+
  '<div class="cards">'+[...colors,'Disponibilidad'].map((c,i)=>'<div class="metric">'+c+btn('meaning','ⓘ')+'<b>'+ (i===3?(list.length?Math.round(100*count(list,colors[2])/list.length)+' %':'—'):count(list,c))+'</b></div>').join('')+'</div>'+
  '<details><summary>Totales por categoría</summary>'+cats.map(c=>{let ps=list.filter(p=>p.cat===c);return ps.length?line(esc(c),colors.map(z=>z+' '+count(ps,z)).join(' · '),Math.round(100*count(ps,colors[2])/ps.length)+' %'):''}).join('')+'</details>'+
@@ -471,10 +519,7 @@ function quick(id){
  }
  }))
 }
-function exposure(){
- dialog('Exposición',date('date','Fecha')+select('cat','Categoría',l.cats)+select('moment','Actividad',config(d).moment)+field('min','Minutos por participante','','number','required min="1"')+field('count','Jugadores participantes','','number','required min="1"'),'Registrar',a=>update(z=>{let id=uid();z.exposure[id]={...a,id}}))
-}
-const defs={players:['Jugadores','Personas con sesión en el período'],sessions:['Atenciones','Sesiones válidas'],episodes:['Episodios atendidos','Casos distintos con sesión'],inj:['Lesiones con baja','Inicios con ausencia en el período'],ill:['Enfermedades','Enfermedades iniciadas en el período'],open:['Abiertas','Lesiones con baja iniciadas y sin alta'],days:['Días de baja','Ausencia por lesión dentro del período'],mean:['Media (días)','Suma de duraciones dividida por altas'],median:['Mediana (días)','Centro de las duraciones con alta'],hours:['Horas-jugador','Minutos por participantes dividido por 60'],inc:['Incidencia','Lesiones con baja por 1.000 h'],burden:['Carga','Días de baja por 1.000 h'],coverage:['Cobertura (%)','Jugadores con sesión vigente por nómina del período'],surgeries:['Cirugías','Visitas quirúrgicas por fecha']}
+const defs={players:['Jugadores','Personas con sesión en el período'],sessions:['Atenciones','Sesiones válidas'],episodes:['Episodios atendidos','Casos distintos con sesión'],inj:['Lesiones con baja','Inicios con ausencia en el período'],ill:['Enfermedades','Enfermedades iniciadas en el período'],open:['Abiertas','Lesiones con baja iniciadas y sin alta'],days:['Días de baja','Ausencia por lesión dentro del período'],mean:['Media (días)','Suma de duraciones dividida por altas'],median:['Mediana (días)','Centro de las duraciones con alta'],coverage:['Cobertura (%)','Jugadores con sesión vigente por nómina del período'],surgeries:['Cirugías','Visitas quirúrgicas por fecha']}
 function metrics(r){return {...r,inj:r.news.length,sessions:r.sessions.length}}
 const decimal=x=>x==null?'—':x.toLocaleString('es-CL',{maximumFractionDigits:2})
 function statistics(){
@@ -484,7 +529,7 @@ function statistics(){
  let a=actual[k],b=prev[k],change=a!=null&&b!=null?a-b:null
  return '<div class="metric">'+title+btn('info:'+k,'ⓘ')+'<b>'+decimal(a)+'</b>'+mute('Δ '+decimal(change)+' · '+(b&&change!=null?decimal(change*100/b)+' %':'—'))+'</div>'
  }).join('')+'</div>'+panel('Atenciones de enero a diciembre','<svg viewBox="0 0 340 120">'+series.map((s,i)=>'<polyline fill="none" stroke="'+(i?'#d59603':'currentColor')+'" stroke-width="3" points="'+s.map((v,j)=>(5+j*30)+','+(110-100*v/Math.max(1,...series.flat()))).join(' ')+'"/>').join('')+'</svg>'+mute('Trazo principal '+year+' · Dorado '+(+year-1)))+
- bars('Gravedad al alta',countBy(r.closed,a=>severity(duration(a))),r.closed.length)+panel('Por 1.000 horas · incidencia y carga',[...config(d).moment,...(cat?[cat]:cats)].map(x=>{let t=clinical(d,year,month,cats.includes(x)?x:cat,cats.includes(x)?'':x);return line(esc(x),decimal(t.hours)+' h',decimal(t.inc)+' / '+decimal(t.burden))}).join(''))
+ bars('Gravedad al alta',countBy(r.closed,a=>severity(duration(a))),r.closed.length)
 }
 
 
@@ -527,7 +572,7 @@ function removed(){
 }
 
 
-const kinds=['Resumen mensual','Categoría y período','Jugador','Episodio','Enfermedades','Disponibilidad','Nómina','Sesiones','Seguro','Exposición','Lesiones','Tratamientos','Diagnósticos','Catálogos']
+const kinds=['Resumen mensual','Categoría y período','Jugador','Episodio','Enfermedades','Disponibilidad','Nómina','Sesiones','Seguro','Lesiones','Tratamientos','Diagnósticos','Catálogos']
 function reports(){
  const now=today()
  dialog('Informes A4','<p class="warning">Contiene datos de salud de menores de edad. Controla quién recibe el PDF.</p>'+
@@ -567,7 +612,6 @@ function reportHTML(a,anon){
  }else if(kind==='Seguro'){
  out=ordered(r.visits).map(v=>row(who(d.cases[v.episode].player),fmt(v.date),v.type,...(anon?[]:[v.number,v.facility,visitNotes(v)]))).join('')
  }else if(kind==='Sesiones')out=ordered(r.sessions).map(s=>row(who(d.cases[s.episode].player),fmt(s.date),s.tx.join(', '),anon?'':s.notes)).join('')
- else if(kind==='Exposición')out=ordered(vals(d.exposure)).filter(x=>(!c||x.cat===c)&&x.date>=r.from&&x.date<r.to).map(x=>row(fmt(x.date),x.cat,x.moment,x.min+' min',x.count+' participantes')).join('')
  else if(kind==='Tratamientos'||kind==='Diagnósticos')out=countBy(kind==='Tratamientos'?r.sessions.flatMap(s=>s.tx):r.news.map(x=>x.group),x=>x).map(x=>row(...x)).join('')
  else if(kind==='Catálogos')out=[l.cats,l.tx,Object.keys(l.dx),...Object.keys(defaults).map(k=>config(d)[k])].map(xs=>row(...xs)).join('')
  else{
@@ -635,4 +679,3 @@ function trackVersion(reg){
  }
  offer();reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',offer))
 }
-

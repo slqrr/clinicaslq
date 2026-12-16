@@ -1,10 +1,10 @@
-# Seguridad de Clínica SLQ v4
+# Seguridad de Clínica SLQ v4.1
 
 ## Acceso local
 
-La base IndexedDB conserva el mismo nombre y almacenamiento que v3. El contenido se cifra con una clave aleatoria de 256 bits, AES-GCM y un IV aleatorio de 12 bytes por escritura. El formato de transporte sigue siendo version, iv y data. En el contenedor local de esquema 4, box protege la clave con la frase y pinBox con el PIN. Cada envoltura usa sal aleatoria independiente y PBKDF2 SHA-256 con 600.000 iteraciones. El medidor de longitud y variedad de caracteres es orientativo.
+La bóveda local conserva IndexedDB y el cifrado AES-GCM con clave aleatoria de 256 bits. El PIN protege esa clave mediante PBKDF2 SHA-256 con sal aleatoria y 600.000 iteraciones. Al abrir una bóveda v4 se retira la envoltura antigua de la frase. La clave de recuperación existente sigue vigente.
 
-El PIN de seis dígitos permite abrir los datos por sí solo. La frase se pide para revelar la clave, rotar, vincular otra clave, habilitar biometría y cambiar de rol. **No es doble factor.** Quien copie el contenedor puede intentar adivinar el PIN sin pasar por la aplicación. El retraso local aumenta de 1 a 512 segundos y puede eludirse. Protege el dispositivo y su cuenta. Mantén la clave de recuperación fuera del equipo. Permite restablecer las credenciales sin conocer la frase anterior.
+El PIN clínico permite abrir la bóveda y consultar la clave de recuperación. Quien copie la bóveda puede intentar adivinar el PIN sin pasar por la app. El retraso local de 1 a 512 segundos se puede eludir. Protege el equipo y guarda la clave de recuperación aparte.
 
 WebAuthn solicita verificación del usuario al autenticador de plataforma. La extensión PRF genera el material para otra envoltura AES-GCM. El dispositivo determina el método de verificación. El navegador puede usar su propio código y no garantiza exclusivamente Face ID o Touch ID. Sin PRF sigue funcionando el PIN. Consulta la [documentación sobre extensiones de WebAuthn](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API/WebAuthn_extensions).
 
@@ -14,7 +14,9 @@ Se bloquea al abrir, al tocar el candado y al pasar a segundo plano. No hay lím
 
 El técnico recibe una proyección con nombre abreviado, categoría, semáforo, fase, porcentaje, días y retorno estimado. Su informe usa códigos temporales. Las vistas de perfil, tratamientos, diagnósticos, notas, pruebas y seguro quedan fuera de esa proyección. El cambio de modo exige la frase. El bloqueo vuelve al acceso clínico.
 
-Esta separación limita los datos de la vista y las acciones normales. El mismo proceso mantiene la bóveda abierta para guardar la auditoría. No constituye aislamiento de cuentas ni una frontera de seguridad frente a herramientas de desarrollo, código modificado, extensiones maliciosas o una persona que controle el dispositivo desbloqueado. El técnico no debe recibir el PIN, la clave, la cuenta Google ni el equipo desbloqueado sin supervisión. Para un tercero entrega únicamente el informe seudonimizado de disponibilidad revisado. Los códigos son temporales y la categoría o los días de baja pueden permitir identificar a alguien.
+Cada dispositivo guarda esa vista cifrada con una clave independiente, protegida por el PIN técnico y también por la clave clínica para poder actualizarla. El PIN técnico solo descifra la copia reducida. Se regenera al guardar o sincronizar como kinesiólogo. Un ingreso técnico directo no descifra la ficha. Sus eventos locales se incorporan a la bitácora al siguiente ingreso clínico ordinario.
+
+Esta separación depende del navegador y del código publicado. Un equipo comprometido, una sesión clínica abierta o quien conozca la clave de recuperación pueden exponer la información completa. No hay cuentas remotas ni revocación de copias ya guardadas. Para un dispositivo ajeno entrega únicamente el informe seudonimizado.
 
 La bitácora se incluye en la copia cifrada y en los lotes de sincronización. Conserva rol, operación, hora local del dispositivo y valores previos de los cambios. Las anulaciones tienen estado y motivo. La emisión registra la petición de impresión. El sistema no informa si el usuario canceló o guardó un PDF. El actor identifica el rol de una instalación de titular único. No autentica la identidad de una persona concreta. La bitácora no es inmutable frente al titular de la clave.
 
