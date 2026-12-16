@@ -87,7 +87,7 @@ export async function readFile(file,base){
  if(source!==name)short++
  let alias=norm(name)+cat;check(!aliases.has(alias)||aliases.get(alias)===source,where+'Dos nombres quedarían iguales. Revisa la nómina.');aliases.set(alias,source)
  let player=vals(d.players).find(x=>norm(x.name)===norm(name)&&x.cat===cat)?.id
- if(mark!=='Visita'&&!player){check(cats.includes(cat),where+'Categoría no admitida: '+cat);player=uid();d.players[player]={id:player,name,cat,...(val('Estado')==='Inactivo'?{active:false}:{})}}
+ if(mark!=='Visita'&&!player){check([...d.settings.lists.cats,...(d.settings.retired||[]),...(d.settings.custom?[]:["Sub-16 femenina","Sub-19 femenina"])].includes(cat),where+'Categoría no admitida: '+cat);player=uid();d.players[player]={id:player,name,cat,...(val('Estado')==='Inactivo'?{active:false}:{})}}
  if(mark==='Nombre')continue
  let matches=vals(d.cases).filter(a=>a.start===start&&(player?a.player===player:!cat&&norm(d.players[a.player].name)===norm(name)))
  let ep=matches[0]

@@ -1,4 +1,4 @@
-import {eq,check,uid,apply,changes,empty,day,today} from './core.js'
+import {migrate,eq,check,uid,apply,changes,empty,day,today} from './core.js'
 import {seal,open} from './storage.js'
 const scope='https://www.googleapis.com/auth/drive.file'
 let pending
@@ -24,7 +24,7 @@ export function drive(token){
  let r=await fetch(url,{...options,cache:'no-store',credentials:'omit',redirect:'error',headers:{Authorization:'Bearer '+token.access_token,...options.headers}})
  if(r.status===401)throw Error('Reconectar Google')
  check(r.ok,'Drive no pudo completar la operación ('+r.status+'). Se conserva la cola.')
- return r.json()
+ return r.status===204?null:r.json()
  }
  async function list(q){
  let pageToken='',files=[]
@@ -45,6 +45,7 @@ export function drive(token){
  let folder=await call(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Registro kinésico',mimeType:'application/vnd.google-apps.folder',appProperties:{producto:'clinicaslq'}})})
  return folder.id
  },
+ remove:id=>call(api+'/'+encodeURIComponent(id),{method:'DELETE'}),
  list:id=>list("'"+id+"' in parents"),
  read:id=>call(api+'/'+encodeURIComponent(id)+'?alt=media'),
  async add(parent,name,payload){
@@ -54,9 +55,9 @@ export function drive(token){
  }
 }
 const journal=f=>f.name==='registro.json'||/^cambios-[\w-]+\.json$/.test(f.name)
-export async function sync(remote,k,current){
+export async function sync(remote,k,current,compact=false){
  check(!current.sample,'Los ejemplos se mantienen en este dispositivo.')
- const state=structuredClone(current),folder=await remote.folder(state.folder)
+ const state=migrate(structuredClone(current)),folder=await remote.folder(state.folder)
  state.folder=folder;state.receipts??={}
  const upload=async(name,obj)=>{
  let payload=await seal(k,obj),file=await remote.add(folder,name,payload)
@@ -64,7 +65,34 @@ export async function sync(remote,k,current){
  return file
  }
  async function pull(){
- const files=(await remote.list(folder)).filter(journal)
+ const entries=await remote.list(folder)
+ const snapshots=entries.filter(f=>/^snapshot-.*\.json$/.test(f.name)).sort((a,b)=>b.createdTime.localeCompare(a.createdTime)||b.id.localeCompare(a.id))
+ let skip=new Set()
+ if(snapshots.length){
+ const latest=snapshots[0]
+ if(state.snapshot!==latest.id){
+ const snap=await open(k,await remote.read(latest.id))
+ check(snap.schema===4&&snap.data&&snap.covered,'Instantánea incompatible')
+ if(!Object.keys(state.receipts).length&&!state.queue.length&&!state.seen.length&&!Object.keys(state.data.players).length){
+ Object.assign(state,{data:migrate(snap).data,conflicts:snap.conflicts,history:snap.history})
+ }else{
+ const missing=snap.covered.filter(id=>!state.receipts[id]&&!state.covered?.includes(id))
+ if(snap.rotation||missing.some(id=>!entries.some(f=>f.id===id))){
+ // Reconciliar desde la última base confirmada sin descartar ediciones locales.
+ const pending=[...state.queue]
+ const previous=state.data
+ state.data=snap.data
+ for(const batch of pending){try{state.data=apply(state.data,batch)}catch(e){state.conflicts.push({batch,reason:e.message})}}
+ state.history.push({before:previous,reason:'Recuperación tras compactación'})
+ state.conflicts.push(...snap.conflicts)
+ }else if(missing.length){snap.defer=true}
+ }
+ if(!snap.defer){state.snapshot=latest.id;state.covered=snap.covered;state.since=snap.at;state.seen=[]}
+ }
+ skip=new Set(state.covered||[])
+ for(const id of skip)delete state.receipts[id]
+ }
+ const files=entries.filter(f=>journal(f)&&!skip.has(f.id))
  for(let id of Object.keys(state.receipts))check(files.some(f=>f.id===id&&f.version===state.receipts[id]),'Un archivo de Drive fue modificado o retirado. Revisa tus respaldos antes de continuar.')
  const incoming=[]
  for(let f of files){
@@ -72,12 +100,12 @@ export async function sync(remote,k,current){
  const payload=await remote.read(f.id)
  let doc
  try{doc=await open(k,payload)}catch{throw Error('No se pudo descifrar Drive. Verifica la clave de recuperación original y la cuenta. Conserva ambas copias locales.')}
- check(doc.app==='clinicaslq'&&Array.isArray(doc.batches),'Formato de Drive incompatible.')
+ check([1,3,4].includes(doc.version)&&doc.app==='clinicaslq'&&Array.isArray(doc.batches),'Formato de Drive incompatible.')
  incoming.push({doc,f})
  }
  incoming.sort((a,b)=>a.doc.depth-b.doc.depth||(a.f.id<b.f.id?-1:1))
  while(incoming.length){
- const index=incoming.findIndex(({doc})=>(doc.parents||[]).every(id=>Object.hasOwn(state.receipts,id)))
+ const index=incoming.findIndex(({doc})=>(doc.parents||[]).every(id=>skip.has(id)||Object.hasOwn(state.receipts,id)))
  check(index>=0,'Faltan cambios anteriores en Drive. Vuelve a sincronizar y revisa la carpeta.')
  const [{doc,f}]=incoming.splice(index,1)
  for(let batch of doc.batches){
@@ -91,21 +119,32 @@ export async function sync(remote,k,current){
  }
  }
  catch(e){state.conflicts.push({batch,reason:e.message})}
- state.seen.push(batch.id)
+ state.seen.push(batch.id);if(state.seen.length>2048)state.seen.shift()
  }
  state.receipts[f.id]=f.version
  }
  return files.length
  }
  let count=await pull()
- if(state.queue.length||!count){
- let name=count?'cambios-'+state.queue[0].id+'.json':'registro.json'
+ if(state.queue.length||(!count&&!state.snapshot)){
+ let name=count||state.snapshot?'cambios-'+state.queue[0].id+'.json':'registro.json'
  let batches=state.queue.length?state.queue:[changes(empty(),state.data)]
- let file=await upload(name,{app:'clinicaslq',version:1,depth:count,parents:Object.keys(state.receipts),batches})
+ let file=await upload(name,{app:'clinicaslq',version:4,depth:count,parents:Object.keys(state.receipts),batches})
  state.receipts[file.id]=file.version
- state.seen=[...new Set([...state.seen,...batches.map(b=>b.id)])];state.queue=[]
+ state.seen=[...new Set([...state.seen,...batches.map(b=>b.id)])].slice(-2048);state.queue=[]
  }
  await pull()
+ state.since??=Date.now()
+ if(!state.conflicts.length&&(compact||state.seen.length>=50||Date.now()-state.since>=30*day)){
+ const covered=[...new Set([...(state.covered||[]),...Object.keys(state.receipts)])]
+ const at=Date.now()
+ const file=await upload('snapshot-'+at+'-'+uid()+'.json',{schema:4,data:state.data,history:state.history,conflicts:[],covered,at})
+ state.snapshot=file.id;state.covered=covered;state.since=at;state.receipts={};state.seen=[]
+ if(compact&&remote.remove){
+ const entries=await remote.list(folder)
+ for(const f of entries.filter(x=>journal(x)&&covered.includes(x.id)&&x.name.startsWith('cambios-')&&!x.name.startsWith('cambios-rotation-')))await remote.remove(f.id)
+ }
+ }
  if(Date.now()-state.backup>=7*day){
  let previous=(await remote.list(folder)).filter(x=>x.name.startsWith('respaldo-')).sort((a,b)=>b.createdTime.localeCompare(a.createdTime))[0]
  state.backup=Date.parse(previous?.createdTime)||0
@@ -114,5 +153,21 @@ export async function sync(remote,k,current){
  await upload('respaldo-'+today()+'-'+uid().slice(0,8)+'.json',{...state,folder:'',receipts:{}})
  }
  }
+ if(remote.remove){
+ const backups=(await remote.list(folder)).filter(f=>/^respaldo-\d{4}-\d{2}-\d{2}-[\w-]+\.json$/.test(f.name)).sort((a,b)=>b.createdTime.localeCompare(a.createdTime))
+ for(const f of backups.slice(8))await remote.remove(f.id)
+ }
  return state
+}
+export async function rotate(remote,k,state,newKey){
+ const current=await sync(remote,k,state)
+ check(!current.conflicts.length,'Resuelve los conflictos antes de rotar.')
+ const covered=[...new Set([...(current.covered||[]),...Object.keys(current.receipts)])]
+ const at=Date.now(), folder=current.folder
+ const barrier=await remote.add(folder,'cambios-rotation-'+uid()+'.json',await seal(newKey,{app:'clinicaslq',version:4,batches:[],depth:covered.length}))
+ covered.push(barrier.id)
+ const payload=await seal(newKey,{schema:4,rotation:true,at,covered,data:current.data,conflicts:[],history:current.history})
+ const file=await remote.add(folder,'snapshot-'+at+'-'+uid()+'.json',payload)
+ check((await remote.read(file.id)).data===payload.data,'Revisa el respaldo de rotación')
+ return {...current,snapshot:file.id,covered,since:at,receipts:{},seen:[],backup:0}
 }

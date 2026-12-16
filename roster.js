@@ -15,8 +15,8 @@ export function planRoster(text,data){
    if(header&&/^nombre$/i.test(fields[0])&&/^apellido$/i.test(fields[1])){header=false;continue}
    header=false
    const [first,last='',category='']=fields
-   const cat='Sub-'+category.replace(/^sub[ -]*/i,'')
-   if(fields.length!==3||!cats.includes(cat)||!/^\p{L}+(?:[- ]\p{L}+)*$/u.test(first)||!/^\p{L}[\p{L} ’'.-]*$/u.test(last)){
+   const cat=data.settings.lists.cats.includes(category)?category:'Sub-'+category.replace(/^sub[ -]*/i,'')
+   if(fields.length!==3||![...data.settings.lists.cats,...(data.settings.custom?[]:["Sub-16 femenina","Sub-19 femenina"])].includes(cat)||!/^\p{L}+(?:[- ]\p{L}+)*$/u.test(first)||!/^\p{L}[\p{L} ’'.-]*$/u.test(last)){
      errors.push('Línea '+(i+1)+' · Revisa nombre, apellido y categoría.');continue
    }
    const name=first+' '+last[0].toUpperCase()+'.',key=identity(name,cat)
