@@ -1,3 +1,6 @@
+import {activePlayers,planRoster,saveRoster,template,fingerprint} from './roster.js'
+const allPlayers=()=>activePlayers(d)
+const visitNotes=x=>[x?.exams,x?.notes].filter(Boolean).join(' · ')
 import {cats,types,uid,today,plus,diff,check,vals,empty,validate,demo,report,changes,apply,norm} from './core.js'
 import {load,write,key,raw,b64,random,derive,seal,open} from './storage.js'
 import {download,exportFile,readFile} from './files.js'
@@ -49,10 +52,10 @@ function active(){
  return panel('En tratamiento hoy · '+open.length,open.map(a=>line(name(a.player)+' · '+esc(a.cat),esc(a.dx)+' · '+(diff(a.start,today())+1)+' días',actions(btn('continue:'+a.id,'Sesión','primary'),btn('end:'+a.id,'Alta')))).join('')||none)
 }
 function coverage(){
- let counts=countBy(vals(d.players).filter(p=>!cat||p.cat===cat),p=>p.cat)
+ let counts=countBy(allPlayers().filter(p=>!cat||p.cat===cat),p=>p.cat)
  let attended=new Set(report(d,year,month,cat).sessions.map(x=>d.cases[x.episode].player))
  return panel('Cobertura de la nómina actual',counts.map(([c,n])=>{
- const a=vals(d.players).filter(p=>p.cat===c&&attended.has(p.id)).length
+ const a=allPlayers().filter(p=>p.cat===c&&attended.has(p.id)).length
  return line(esc(c),a+' de '+n+' jugadores',Math.round(a*100/n)+' %')
  }).join('')||none)
 }
@@ -69,29 +72,36 @@ function daily(){
  const rows=vals(d.sessions).filter(x=>x.date===when),t=[...new Set([...l.tx,...rows.flatMap(x=>x.tx)])]
  return '<h1>Registro diario</h1>'+shortcuts()+date('when','Fecha de atención',when)+panel(rows.length+' jugadores atendidos','<div class="scroll"><table><thead><tr>'+['Jugador','Categoría','Diagnóstico','Inicio','Alta','Días de baja',...t,'Notas'].map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(x=>{let a=d.cases[x.episode];return '<tr><td>'+btn('edit:'+x.id,name(a.player))+'</td>'+[a.cat,a.dx,fmt(a.start),fmt(a.end),diff(a.start,a.end||plus(today(),1))].map(z=>'<td>'+esc(z)+'</td>').join('')+t.map(z=>'<td class="mark">'+(x.tx.includes(z)?'x':'')+'</td>').join('')+'<td>'+esc(x.notes)+'</td></tr>'}).join('')+'</tbody></table></div>'+mute('Toca el nombre para editar. Desliza la tabla para ver todos los tratamientos.'))+active()+panel('Historial',vals(d.sessions).sort((a,b)=>b.date.localeCompare(a.date)).map(x=>line(fmt(x.date)+' · '+name(d.cases[x.episode].player),esc(x.tx.join(', ')),btn('edit:'+x.id,'Editar'))).join('')||none)
 }
-function insurance(){return '<h1>Uso de seguro</h1>'+shortcuts()+'<br>'+panel('Solicitudes por fecha',vals(d.visits).sort((a,b)=>b.date.localeCompare(a.date)).map(a=>line(fmt(a.date)+' · '+name(d.cases[a.episode].player),'N.º '+esc(a.number)+' · '+esc(a.type)+'<br>'+esc(a.exams),btn('visit:'+a.id,'Editar'))).join('')||none)}
+function insurance(){return '<h1>Uso de seguro</h1>'+shortcuts()+'<br>'+panel('Solicitudes por fecha',vals(d.visits).sort((a,b)=>b.date.localeCompare(a.date)).map(a=>line(fmt(a.date)+' · '+name(d.cases[a.episode].player),'N.º '+esc(a.number)+' · '+esc(a.type)+'<br>'+esc(a.facility||'')+mute(esc(visitNotes(a))),btn('visit:'+a.id,'Editar'))).join('')||none)}
 function config(){
- return '<h1>Configuración</h1><div class="grid">'+panel('Nóminas por categoría','<div class="row"><img class="shirt" src="camiseta.png" alt="Camiseta de San Luis">'+btn('player','＋ Agregar jugador','primary')+'</div>'+cats.map(c=>{let ps=vals(d.players).filter(a=>a.cat===c);return '<details><summary>'+c+' · '+ps.length+'</summary>'+ps.map(a=>line(esc(a.name),'',btn('player:'+a.id,'Editar'))).join('')+'</details>'}).join(''))+panel('Cuenta y apariencia',actions(btn('theme','Tema '+(document.documentElement.classList.contains('dark')?'claro':'oscuro')),btn('lock','Bloquear'),btn('lists','Editar listas'))+'<hr>'+field('client','ID de cliente de Google',localStorage.client||'','text','placeholder="…apps.googleusercontent.com"')+actions(btn('connect','Conectar Google','primary'),btn('sync','Sincronizar'),btn('out','Cerrar sesión de Google'))+mute('Respaldo semanal al sincronizar. Último respaldo: '+(state.backup?new Date(state.backup).toLocaleDateString('es-CL'):'ninguno')))+panel('Archivos',actions(btn('xlsx','Excel'),btn('csv','CSV diario'),btn('csvS','CSV seguro'),btn('backup','Respaldo cifrado'))+'<label>Importar Excel, CSV o respaldo<input type="file" id="file" accept=".xlsx,.csv,.json"></label>'+mute('Excel y CSV se descargan sin cifrado.'))+panel('Sincronización',indicator()+'<p>'+state.queue.length+' cambios pendientes</p>'+state.conflicts.map((x,j)=>line('Conflicto '+(j+1),esc(x.reason),btn('resolve:'+j,'Revisar'))).join('')+mute(state.history.length+' versiones archivadas en el respaldo local'))+'</div>'
+ return '<h1>Configuración</h1><div class="grid">'+panel('Nóminas por categoría','<div class="row"><img class="shirt" src="camiseta.png" alt="Camiseta de San Luis">'+btn('player','＋ Agregar jugador','primary')+'</div><label>Importar nómina TXT<input id="roster" type="file" accept=".txt,text/plain"></label>'+btn('template','Descargar ejemplo TXT')+mute('Nombre, apellido y categoría. Solo se guarda la inicial del apellido.')+cats.map(c=>{let ps=allPlayers().filter(a=>a.cat===c);return '<details><summary>'+c+' · '+ps.length+'</summary>'+ps.map(a=>line(esc(a.name),'',btn('player:'+a.id,'Editar'))).join('')+'</details>'}).join('')+'<details><summary>Inactivos · '+(vals(d.players).length-allPlayers().length)+'</summary>'+vals(d.players).filter(p=>p.active===false).map(p=>line(esc(p.name),esc(p.cat),btn('player:'+p.id,'Editar'))).join('')+'</details>')+panel('Cuenta y apariencia',actions(btn('theme','Tema '+(document.documentElement.classList.contains('dark')?'claro':'oscuro')),btn('lock','Bloquear'),btn('lists','Editar listas'))+'<hr>'+field('client','ID de cliente de Google',localStorage.client||'','text','placeholder="…apps.googleusercontent.com"')+actions(btn('connect','Conectar Google','primary'),btn('sync','Sincronizar'),btn('out','Cerrar sesión de Google'))+mute('Respaldo semanal al sincronizar. Último respaldo: '+(state.backup?new Date(state.backup).toLocaleDateString('es-CL'):'ninguno')))+panel('Archivos',actions(btn('xlsx','Excel'),btn('csv','CSV diario'),btn('csvS','CSV seguro'),btn('backup','Respaldo cifrado'))+'<label>Importar Excel, CSV o respaldo<input type="file" id="file" accept=".xlsx,.csv,.json"></label>'+mute('Excel y CSV se descargan sin cifrado.'))+panel('Sincronización',indicator()+'<p>'+state.queue.length+' cambios pendientes</p><div id="compare"></div>'+mute('Versión 3 · Última sincronización correcta '+(state.lastSync?new Date(state.lastSync).toLocaleString('es-CL'):'sin confirmar'))+(state.issue?'<p class="warning">'+esc(state.issue)+'</p>':'')+state.conflicts.map((x,j)=>line('Conflicto '+(j+1),esc(x.reason),btn('resolve:'+j,'Revisar'))).join('')+mute(state.history.length+' versiones archivadas en el respaldo local'))+'</div>'
 }
 function help(){return '<h1>Instrucciones</h1>'+[
-['1. Prepara tu nómina','Sal de la demostración. En Configuración agrega un nombre y la inicial del apellido por jugador. Si coinciden en la misma categoría, revisa la nómina antes de guardar.'],
+['1. Prepara tu nómina','Sal de la demostración. En Configuración importa el TXT con nombre, apellido y categoría. Usa la opción de inactivar ausentes solo con nóminas completas. Si coinciden en la misma categoría, revisa la nómina antes de guardar.'],
 ['2. Registra la atención','Usa Nueva atención para iniciar una lesión. Continúa desde En tratamiento y marca todas las prestaciones. El alta se puede fechar hoy o en un día anterior. Cada recaída empieza otra lesión.'],
-['3. Activa el seguro','Abre Nueva solicitud y selecciona el episodio. Registra primero la sala de urgencias y luego cada visita con su propia solicitud.'],
+['3. Activa el seguro','Abre Nueva solicitud y selecciona el episodio. Registra primero la sala de urgencias y luego cada visita con su propia solicitud. Anota el establecimiento y detalla los exámenes en Notas.'],
 ['4. Lee el resumen','La baja incluye el inicio y excluye el día del alta. Sin alta se cuenta hasta hoy. Los episodios atendidos tienen sesión dentro del período. Los rankings usan lesiones iniciadas en el período y comparan duraciones completas solo con alta. Se muestran hasta cinco resultados por ranking. Los porcentajes usan lesiones nuevas, sesiones o visitas según el gráfico. Varias marcas pueden superar el 100 %.'],
 ['5. Respalda y sincroniza','Guarda la clave de recuperación fuera del teléfono. Conecta Google desde Configuración. En otro dispositivo elige Conectar otro dispositivo e ingresa la misma clave. Si se vence el acceso, vuelve a conectar. No borres datos del navegador con cambios pendientes.'],
 ['6. Privacidad','Evita identificadores en las notas y exámenes. La sesión se bloquea a los cinco minutos. El PIN protege la apertura local, pero tiene solo 10.000 combinaciones. Resguarda el dispositivo y los archivos exportados.']].map(([a,b])=>panel(a,b)).join('')}
-function indicator(){return !navigator.onLine?'Sin conexión':state.sample?'Demostración':state.conflicts.length?'Revisar conflictos':status||(state.queue.length?'Pendiente':auth?'Sincronizado':'Conectar Google')}
+function indicator(){return !navigator.onLine?'Sin conexión':state.sample?'Demostración':state.conflicts.length?'Revisar conflictos':status||(!auth?'Conectar Google'+(state.queue.length?' · '+state.queue.length:''):state.queue.length?'Pendiente':'Sincronizado')}
 function render(){
  d=state.data;l=d.settings.lists
- app.innerHTML='<header><div class="brand"><img src="escudo.png" alt=""><div>Clínica SLQ<small>San Luis de Quillota</small></div></div><div class="actions">'+btn('status','● '+esc(indicator()),'status')+btn('lock',icon(5)+'<span class="sr">Bloquear</span>')+'</div></header><nav>'+pages.map((a,j)=>btn('page:'+j,icon(j)+a,j===page?'active':'')).join('')+'</nav><div class="wrap">'+(state.sample?'<div class="warning row">Datos ficticios'+btn('clear','Salir de la demo')+'</div>':'')+(state.conflicts.length?'<div class="warning">Hay versiones por revisar en Configuración.</div>':'')+[summary,daily,insurance,config,help][page]()+'</div>'
+ app.innerHTML='<header><div class="brand"><img src="escudo.png" alt=""><div>Clínica SLQ<small>San Luis de Quillota</small></div></div><div class="actions">'+btn('status','● '+esc(indicator()),'status')+btn('lock',icon(5)+'<span class="sr">Bloquear</span>')+'</div></header><nav>'+pages.map((a,j)=>btn('page:'+j,icon(j)+a,j===page?'active':'')).join('')+'</nav><div class="wrap">'+(state.sample?'<div class="warning row">Datos ficticios'+btn('clear','Salir de la demo')+'</div>':'')+(state.conflicts.length?'<div class="warning">Hay versiones por revisar en Configuración.</div>':'')+[summary,daily,insurance,config,help][page]()+'</div>';if(page===3)compare()
+}
+async function compare(){
+ const node=$('#compare')
+ if(!node)return
+ const folder=state.folder?await fingerprint(state.folder):'sin vincular'
+ const signature=await fingerprint(d)
+ node.innerHTML='<p>Carpeta '+folder+'<br>Datos '+signature+'</p>'+mute('Compara ambos valores en el iPhone y el Mac después de sincronizar.')+'<p>'+allPlayers().length+' activos · '+vals(d.sessions).length+' sesiones · '+vals(d.visits).length+' solicitudes</p>'
 }
 function notes(x){return '<label>Notas<textarea name="notes" maxlength="1500" placeholder="Sin datos identificatorios">'+esc(x?.notes)+'</textarea></label>'}
 function session(id,existing){
  let x=d.sessions[existing],ep=d.cases[x?.episode||id],first=x&&x.date===ep.start
- if(!vals(d.players).length)return player()
+ if(!allPlayers().length&&!ep)return player()
  let choices=[...new Set([...l.tx,...(x?.tx||[])])]
  dialog(x?'Editar atención':ep?'Continuar tratamiento':'Nueva atención',
- (ep?'<p>'+esc(label(ep))+'</p>':select('player','Jugador de la nómina',[['','Selecciona jugador'],...vals(d.players).sort((a,b)=>a.name.localeCompare(b.name)).map(a=>[a.id,a.name+' · '+a.cat])])+'<div id="current"></div>')+
+ (ep?'<p>'+esc(label(ep))+'</p>':select('player','Jugador de la nómina',[['','Selecciona jugador'],...allPlayers().sort((a,b)=>a.name.localeCompare(b.name)).map(a=>[a.id,a.name+' · '+a.cat])])+'<div id="current"></div>')+
  (first?mute('Inicio · '+fmt(ep.start)):date('date','Fecha',x?.date||(page===1?when:today())))+
  (!ep||first?'<div id="diagnosis">'+select('dx','Diagnóstico específico',[...new Set([...Object.keys(l.dx),...(ep?[ep.dx]:[])])],ep?.dx)+'</div>':'')+
  (first?date('end','Alta opcional',ep.end,true):'')+'<h3>Tratamientos</h3><div class="choices">'+choices.map(v=>'<label><input type="checkbox" name="tx" value="'+esc(v)+'" '+(x?.tx.includes(v)?'checked':'')+'>'+esc(v)+'</label>').join('')+'</div>'+notes(x),'Guardar atención',async(a,form)=>{
@@ -107,11 +117,11 @@ function session(id,existing){
 }
 function player(id){
  let p=d.players[id]
- dialog(p?'Editar jugador':'Agregar jugador',field('name','Nombre e inicial de apellido',p?.name||'','text','required placeholder="Ej. Diego M."')+select('cat','Categoría',l.cats,p?.cat),'Guardar en nómina',a=>update(data=>{let k=id||uid();data.players[k]={id:k,name:a.name.trim().replace(/\.?$/,'.'),cat:a.cat}}))
+ dialog(p?'Editar jugador':'Agregar jugador',field('name','Nombre e inicial de apellido',p?.name||'','text','required placeholder="Ej. Diego M."')+select('cat','Categoría',cats,p?.cat)+select('state','Estado',['Activo','Inactivo'],p?.active===false?'Inactivo':'Activo'),'Guardar en nómina',a=>update(data=>{let k=id||uid();data.players[k]={id:k,name:a.name.trim().replace(/\.?$/,'.'),cat:a.cat,active:a.state==='Activo'}}))
 }
 function request(id){
  let x=d.visits[id];check(vals(d.cases).length,'Primero registra una atención para vincular el seguro.')
- dialog(x?'Editar solicitud':'Nueva solicitud',select('episode','Jugador y episodio',[['','Selecciona un episodio'],...vals(d.cases).sort((a,b)=>b.start.localeCompare(a.start)).map(a=>[a.id,label(a)])],x?.episode)+field('number','N.º de solicitud',x?.number)+date('date','Fecha de visita',x?.date)+select('type','Tipo de atención',types,x?.type)+field('exams','Exámenes',x?.exams,'text','')+notes(x),'Guardar solicitud',a=>update(data=>{let k=id||uid();data.visits[k]={...a,id:k,number:a.number.trim()}}))
+ dialog(x?'Editar solicitud':'Nueva solicitud',select('episode','Jugador y episodio',[['','Selecciona un episodio'],...vals(d.cases).sort((a,b)=>b.start.localeCompare(a.start)).map(a=>[a.id,label(a)])],x?.episode)+field('number','N.º de solicitud',x?.number)+date('date','Fecha de visita',x?.date)+select('type','Tipo de atención',types,x?.type)+field('facility','Establecimiento',x?.facility,'text','maxlength="150" placeholder="Clínica u hospital"')+notes({notes:visitNotes(x)}),'Guardar solicitud',a=>update(data=>{let k=id||uid();data.visits[k]={...a,id:k,number:a.number.trim()}}))
 }
 function lists(){
  dialog('Editar listas','<p>Una opción por línea. Para diagnósticos, separa el nombre y el grupo con |.</p>'+['cats','tx','dx'].map((n,j)=>'<label>'+['Categorías activas','Tratamientos','Diagnóstico | Grupo'][j]+'<textarea required name="'+n+'">'+esc((j===2?Object.entries(l.dx).map(a=>a.join(' | ')):l[n]).join('\n'))+'</textarea></label>').join(''),'Guardar listas',a=>update(data=>{
@@ -121,7 +131,7 @@ function lists(){
  }))
 }
 function resolve(i){
- let x=state.conflicts[i],show=a=>a?(a.episode&&d.cases[a.episode]?esc(label(d.cases[a.episode]))+'<br>':a.player&&d.players[a.player]?name(a.player)+'<br>':'')+Object.entries(a).filter(([n])=>!['id','player','episode'].includes(n)).map(([n,v])=>esc((({date:'Fecha',start:'Inicio',end:'Alta',dx:'Diagnóstico',name:'Nombre',tx:'Tratamientos',notes:'Notas',number:'Solicitud',type:'Tipo',exams:'Exámenes',cat:'Categoría',group:'Grupo'})[n]||'Datos')+' · '+JSON.stringify(v))).join('<br>'):'Sin registro'
+ let x=state.conflicts[i],show=a=>a?(a.episode&&d.cases[a.episode]?esc(label(d.cases[a.episode]))+'<br>':a.player&&d.players[a.player]?name(a.player)+'<br>':'')+Object.entries(a).filter(([n])=>!['id','player','episode'].includes(n)).map(([n,v])=>esc((({date:'Fecha',start:'Inicio',end:'Alta',dx:'Diagnóstico',name:'Nombre',tx:'Tratamientos',notes:'Notas',number:'Solicitud',type:'Tipo',facility:'Establecimiento',active:'Activo',exams:'Exámenes anteriores',cat:'Categoría',group:'Grupo'})[n]||'Datos')+' · '+JSON.stringify(v))).join('<br>'):'Sin registro'
  dialog('Revisar versiones',x.batch.ops.map(o=>'<p><b>Actual</b><br>'+show(d[o.table][o.id])+'</p><p><b>Recibida</b><br>'+show(o.value)+'</p>').join('')+select('choice','Versión para el resumen',[['local','Mantener actual'],['other','Aplicar recibida']]),'Resolver y archivar ambas',async a=>{
  let data=a.choice==='local'?d:apply(d,x.batch,true)
  let batch=changes(d,data);batch.resolves=x.batch.id;batch.alternate=x.batch.ops.map(o=>({table:o.table,id:o.id,value:d[o.table][o.id]??null}))
@@ -135,9 +145,9 @@ async function runSync(){
  working=true;status='Sincronizando';statusUpdate()
  try{
  let next=await sync(auth,k,state)
- await persist(next);status=next.queue.length?'Pendiente':'Sincronizado'
+ next.lastSync=Date.now();next.issue='';await persist(next);status=next.queue.length?'Pendiente':'Sincronizado'
  if(!dlg.open&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))render()
- }catch(e){status='Pendiente';if(e.message==='Reconectar Google'){auth=null;status=e.message}notice(e.message)}
+ }catch(e){status='Pendiente';if(e.message==='Reconectar Google'){auth=null;status=e.message}state.issue=e.message;if(page===3)render();notice(e.message)}
  finally{working=false;statusUpdate();if(lockPending)lock()}
 }
 async function click(cmd){
@@ -151,6 +161,7 @@ async function click(cmd){
  if(op==='continue')return session(id)
  if(op==='edit')return session(null,id)
  if(op==='visit'||op==='request')return request(id)
+ if(op==='template')return download('nomina-ejemplo.txt',template)
  if(op==='player')return player(id)
  if(op==='lists')return lists()
  if(op==='resolve')return resolve(+id)
@@ -185,6 +196,21 @@ document.addEventListener('change',async e=>{
  return
  }
  if(a.name==='player'){let found=vals(d.cases).find(x=>x.player===a.value&&!x.end);$('#current').textContent=found?'Continuación · '+label(found):'Lesión nueva';$('#diagnosis').hidden=!!found;return}
+ if(a.id==='roster'){
+ const file=a.files[0];a.value=''
+ if(!file||working)return
+ working=true
+ try{
+ const plan=planRoster(await file.text(),d)
+ if(plan.errors.length)return dialog('Revisa la nómina',plan.errors.map(esc).join('<br>')+'<p>No se importó ninguna fila.</p>')
+ const block=(title,rows)=>'<details><summary>'+title+' · '+rows.length+'</summary>'+rows.map(p=>esc(p.name+' · '+p.cat+(p.other?' (también en '+p.other+')':''))).join('<br>')+'</details>'
+ dialog('Actualizar nómina','<p>'+esc(plan.groups.join(', '))+'</p>'+block('Nuevos',plan.added)+block('Se reactivan',plan.back)+block('Ya registrados',plan.kept)+block('Líneas repetidas',plan.repeated)+block('Ausentes en este archivo',plan.absent)+
+ (plan.possible.length?block('Posible cambio de categoría',plan.possible)+'<label><input type="checkbox" required> Son personas distintas. Si cambió de categoría, cancela y edita su ficha antes de importar.</label>':'')+
+ (plan.absent.length?select('mode','Cómo actualizar',[['add','Solo agregar y reactivar'],['full','Inactivar también a los ausentes']])+'<p>Elige inactivar solo si incluiste la lista completa de cada categoría indicada. Se conserva el historial.</p>':'')+
+ '<label><input type="checkbox" required> Revisé los nombres e iniciales y las categorías.</label>','Confirmar nómina',x=>update(data=>saveRoster(data,plan,x.mode==='full')))
+ }catch(err){notice(err.message)}finally{working=false}
+ return
+ }
  if(a.id==='file'){
  let file=a.files[0];a.value='';if(!file||working)return;working=true
  try{
@@ -203,8 +229,9 @@ document.addEventListener('change',async e=>{
 })
 for(let t of ['pointerdown','keydown','touchstart','scroll'])addEventListener(t,()=>{if(state&&Date.now()-last>=300000)return lock();last=Date.now()},{passive:true})
 function idle(){if(state&&Date.now()-last>=300000)lock()}
-setInterval(idle,3000);setInterval(()=>{if(!document.hidden)runSync()},120000)
+setInterval(idle,3000);setInterval(()=>{if(!document.hidden)runSync()},45000)
 document.addEventListener('visibilitychange',()=>{idle();if(!document.hidden)runSync()})
+addEventListener('focus',()=>{idle();if(auth&&Date.now()-(state?.lastSync||0)>5000)runSync()})
 addEventListener('online',()=>{statusUpdate();runSync()});addEventListener('offline',statusUpdate)
 addEventListener('pageshow',e=>{if(e.persisted)lock()})
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>notice('No se instaló el modo sin conexión.'))

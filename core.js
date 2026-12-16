@@ -9,7 +9,7 @@ export function validate(d){
  const seen=new Set(),once=(k,m)=>{check(!seen.has(k),m);seen.add(k)},date=x=>check(/^\d{4}-\d\d-\d\d$/.test(x)&&plus(x,0)===x&&x<=today(),'Revisa las fechas. No se admiten fechas futuras.')
  const {players:p,cases:c,settings:{lists:l}}=d
  check(l.cats.length&&l.tx.length&&Object.keys(l.dx).length&&l.cats.every(x=>cats.includes(x)),'Revisa las listas')
- for(let a of vals(p)){check(/^[\p{L}áéíóúüñ-]+ [\p{L}]\.$/u.test(a.name)&&cats.includes(a.cat),'Usa solo un nombre e inicial, por ejemplo Bruno M.');once('p'+norm(a.name)+a.cat,'Nombre e inicial repetidos en esa categoría. Revisa la nómina.')}
+ for(let a of vals(p)){check(/^\p{L}+(?:[- ]\p{L}+)* [\p{L}]\.$/u.test(a.name)&&cats.includes(a.cat),'Usa solo un nombre e inicial, por ejemplo Bruno M.');once('p'+norm(a.name)+a.cat,'Nombre e inicial repetidos en esa categoría. Revisa la nómina.')}
  let last={}
  for(let a of vals(c).sort((a,b)=>a.start.localeCompare(b.start))){
  date(a.start);check(p[a.player]&&cats.includes(a.cat)&&a.dx&&a.group,'Revisa jugador, categoría y diagnóstico')
@@ -32,7 +32,7 @@ export function demo(){
  for(let i=0;i<12;i++){let j=i%8,player='demo'+j,cat=cats[j],start=plus(today(),-114+i*10),end=i>9?'':plus(start,4+i%6),id=uid(),x=dx[i%6]
  d.players[player]={id:player,name:names[j],cat};d.cases[id]={id,player,cat,start,end,dx:x,group:d.settings.lists.dx[x]}
  for(let k of [0,2,4]){let key=uid();d.sessions[key]={id:key,date:plus(start,k),episode:id,tx:[tx[k],tx[1]],notes:''}}
- if(i%3===0)for(let k of [0,1]){let key=uid();d.visits[key]={id:key,date:plus(start,k),episode:id,number:'DEMO-'+i+k,type:types[k&&i===3?3:k],exams:k?'':'Radiografía',notes:''}}
+ if(i%3===0)for(let k of [0,1]){let key=uid();d.visits[key]={id:key,date:plus(start,k),episode:id,number:'DEMO-'+i+k,type:types[k&&i===3?3:k],facility:'Centro de ejemplo',notes:k?'':'Radiografía'}}
  }return validate(d)
 }
 export function report(d,year,month='',cat=''){

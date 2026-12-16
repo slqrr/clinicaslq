@@ -69,12 +69,17 @@ export async function sync(remote,k,current){
  const incoming=[]
  for(let f of files){
  if(state.receipts[f.id])continue
- let doc=await open(k,await remote.read(f.id))
+ const payload=await remote.read(f.id)
+ let doc
+ try{doc=await open(k,payload)}catch{throw Error('No se pudo descifrar Drive. Verifica la clave de recuperación original y la cuenta. Conserva ambas copias locales.')}
  check(doc.app==='clinicaslq'&&Array.isArray(doc.batches),'Formato de Drive incompatible.')
  incoming.push({doc,f})
  }
- incoming.sort((a,b)=>a.doc.depth-b.doc.depth||a.f.id.localeCompare(b.f.id))
- for(let {doc,f} of incoming){
+ incoming.sort((a,b)=>a.doc.depth-b.doc.depth||(a.f.id<b.f.id?-1:1))
+ while(incoming.length){
+ const index=incoming.findIndex(({doc})=>(doc.parents||[]).every(id=>Object.hasOwn(state.receipts,id)))
+ check(index>=0,'Faltan cambios anteriores en Drive. Vuelve a sincronizar y revisa la carpeta.')
+ const [{doc,f}]=incoming.splice(index,1)
  for(let batch of doc.batches){
  if(state.seen.includes(batch.id)||state.queue.some(b=>b.id===batch.id))continue
  try{
@@ -96,7 +101,7 @@ export async function sync(remote,k,current){
  if(state.queue.length||!count){
  let name=count?'cambios-'+state.queue[0].id+'.json':'registro.json'
  let batches=state.queue.length?state.queue:[changes(empty(),state.data)]
- let file=await upload(name,{app:'clinicaslq',version:1,depth:count,batches})
+ let file=await upload(name,{app:'clinicaslq',version:1,depth:count,parents:Object.keys(state.receipts),batches})
  state.receipts[file.id]=file.version
  state.seen=[...new Set([...state.seen,...batches.map(b=>b.id)])];state.queue=[]
  }

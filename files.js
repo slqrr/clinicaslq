@@ -47,8 +47,8 @@ function workbook(tables){
 export function exportFile(d,op){
  let rows=vals(d.sessions).sort((a,b)=>a.date.localeCompare(b.date)),t=[...new Set([...d.settings.lists.tx,...rows.flatMap(x=>x.tx)])],p=x=>d.players[x.player].name
  let r=[['Atención','Jugador','Categoría','Diagnóstico específico','Inicio','Alta','Días de baja',...t,'Observaciones','Grupo'],...rows.map(x=>{let a=d.cases[x.episode],first=x.date===a.start;return [x.date,p(a),a.cat,a.dx,a.start,first?a.end:'',first?diff(a.start,a.end||plus(today(),1)):'',...t.map(v=>x.tx.includes(v)?'x':''),x.notes,a.group]})]
- let s=[['Visita','Jugador','Inicio','Solicitud','Tipo de atención','Examen 1','Observaciones','Categoría'],...vals(d.visits).map(x=>{let a=d.cases[x.episode];return [x.date,p(a),a.start,x.number,x.type,x.exams,x.notes,a.cat]})]
- if(op==='xlsx')return download('clinicaslq.xlsx',workbook({'Registro diario':r,'Uso de seguro':s,'Nómina':[['Nombre','Categoría'],...vals(d.players).map(x=>[x.name,x.cat])]}))
+ let s=[['Visita','Jugador','Inicio','Solicitud','Tipo de atención','Establecimiento','Observaciones','Categoría'],...vals(d.visits).map(x=>{let a=d.cases[x.episode];return [x.date,p(a),a.start,x.number,x.type,x.facility||'',[x.exams,x.notes].filter(Boolean).join(' · '),a.cat]})]
+ if(op==='xlsx')return download('clinicaslq.xlsx',workbook({'Registro diario':r,'Uso de seguro':s,'Nómina':[['Nombre','Categoría','Estado'],...vals(d.players).map(x=>[x.name,x.cat,x.active===false?'Inactivo':'Activo'])]}))
  download(op==='csv'?'registro.csv':'seguro.csv','\ufeff'+(op==='csv'?r:s).map(row=>row.map(v=>'"'+String(v??'').replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"').join(';')).join('\r\n'))
 }
 function csv(s){
@@ -81,20 +81,20 @@ export async function readFile(file,base){
  initial=true;let header=rows[h],get=(r,n)=>String(r[header.indexOf(n)]||'').trim()
  for(let [j,r] of rows.slice(h+1).entries()){
  let val=n=>get(r,n),source=val(mark==='Nombre'?'Nombre':'Jugador');if(!source&&!val(mark))continue
- let where=mark+' fila '+(j+h+2)+'. ',parts=source.split(/\s+/),name=parts[0]+' '+(parts[1]?.[0]?.toUpperCase()||'')+'.',cat=val('Categoría'),start=date(val('Inicio')),time=date(val(mark))
+ let where=mark+' fila '+(j+h+2)+'. ',parts=source.match(/^(.+) (\p{L})\.$/u)?.slice(1)||source.split(/\s+/),name=parts[0]+' '+(parts[1]?.[0]?.toUpperCase()||'')+'.',cat=val('Categoría'),start=date(val('Inicio')),time=date(val(mark))
  check(parts.length>=2,where+'Revisa el nombre y la inicial.')
  if(parts[0]==='Ejemplo'&&parts[1]?.length>2)name=parts[1]+' E.'
  if(source!==name)short++
  let alias=norm(name)+cat;check(!aliases.has(alias)||aliases.get(alias)===source,where+'Dos nombres quedarían iguales. Revisa la nómina.');aliases.set(alias,source)
  let player=vals(d.players).find(x=>norm(x.name)===norm(name)&&x.cat===cat)?.id
- if(mark!=='Visita'&&!player){check(cats.includes(cat),where+'Categoría no admitida: '+cat);player=uid();d.players[player]={id:player,name,cat}}
+ if(mark!=='Visita'&&!player){check(cats.includes(cat),where+'Categoría no admitida: '+cat);player=uid();d.players[player]={id:player,name,cat,...(val('Estado')==='Inactivo'?{active:false}:{})}}
  if(mark==='Nombre')continue
  let matches=vals(d.cases).filter(a=>a.start===start&&(player?a.player===player:!cat&&norm(d.players[a.player].name)===norm(name)))
  let ep=matches[0]
  if(mark==='Visita'){
- check(matches.length===1,where+'No se encontró un episodio único.');let number=val('Solicitud'),id=uid(),x={id,episode:ep.id,date:time,number,type:val('Tipo de atención'),exams:[val('Examen 1'),val('Examen 2')].filter(Boolean).join(', '),notes:val('Observaciones')}
+ check(matches.length===1,where+'No se encontró un episodio único.');let number=val('Solicitud'),id=uid(),x={id,episode:ep.id,date:time,number,type:val('Tipo de atención'),facility:val('Establecimiento'),notes:[val('Examen 1'),val('Examen 2'),val('Observaciones')].filter(Boolean).join(' · ')}
  let old=vals(d.visits).find(a=>a.number===number)
- if(old){check(['date','episode','type','exams','notes'].every(k=>x[k]===old[k]),where+'La solicitud tiene otra versión.');duplicates++;continue}
+ if(old){check(['date','episode','type'].every(k=>x[k]===old[k])&&x.facility===(old.facility||'')&&x.notes===[old.exams,old.notes].filter(Boolean).join(' · '),where+'La solicitud tiene otra versión.');duplicates++;continue}
  d.visits[id]=x;continue
  }
  let dx=val('Diagnóstico específico'),end=date(val('Alta'))
