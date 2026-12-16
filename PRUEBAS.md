@@ -1,6 +1,15 @@
-# Clínica SLQ v4.1 · Pruebas y límites
+# Clínica SLQ v5 · Pruebas y límites
 
 Se usaron exclusivamente identidades y atenciones ficticias. Entorno local de Windows con Node, Edge sin interfaz y un servidor de archivos limitado a localhost. Se simuló una ventana de 390 × 844. La prueba del navegador empleó Playwright como herramienta de desarrollo local, sin incluirlo en el sitio.
+
+## Versión 5
+
+- Alta de un jugador ficticio con nacimiento y posición, solicitud de urgencias sin episodio y comprobación de que no cambian las sesiones ni los episodios.
+- Exportación e importación XLSX en memoria y aplicación de un lote con la solicitud independiente. Se conservaron el jugador y los campos nuevos.
+- Eliminación de la única atención y restauración con verificación del episodio y del seguro. Eliminación y restauración de la solicitud sin afectar la sesión.
+- Selector inicial del D.T. sin lista completa. Filtro Sub-11 y comparación de tarjetas visibles con las cifras de las cuatro opciones. El porcentaje abre los disponibles.
+- Captura del informe técnico de lesiones por categoría. Se comprobó la presencia de códigos y ausencia de nombres de prueba, seguro, establecimiento, fecha de nacimiento, posición, diagnósticos de ejemplo y otra categoría.
+- Se ejecutaron estas pruebas sin conexión en Edge después de preparar la caché. Se probó Drive con almacenamiento simulado.
 
 ## Regresión local
 
@@ -32,4 +41,4 @@ Se probó una instantánea con descarte y una edición pendiente en el segundo d
 5. Comprobar la entrega de notificaciones con permisos del sistema y la alerta de pendientes tras 24 horas. La lista interna está disponible sin notificaciones. Sin servidor push, los avisos dependen de que la app pueda ejecutarse.
 6. Completar una revisión manual de la temporada, nóminas grandes, todas las combinaciones clínicas, correcciones y restauraciones enlazadas. Revisar contraste y tamaño de los controles sobre el dispositivo de uso. Validar los criterios de cada protocolo con el equipo responsable.
 
-Pruebas locales del proyecto en .build/check41.cjs, .build/checks41.cjs y .build/checkdrive.mjs. Se excluyen del sitio público.
+Pruebas locales del proyecto en .build/check5.cjs, .build/checks5.cjs, .build/features5.cjs y .build/checkdrive5.mjs. Se excluyen del sitio público.

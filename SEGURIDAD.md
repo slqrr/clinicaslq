@@ -1,4 +1,4 @@
-# Seguridad de Clínica SLQ v4.1
+# Seguridad de Clínica SLQ v5
 
 ## Acceso local
 
@@ -12,7 +12,7 @@ Se bloquea al abrir, al tocar el candado y al pasar a segundo plano. No hay lím
 
 ## Roles y bitácora
 
-El técnico recibe una proyección con nombre abreviado, categoría, semáforo, fase, porcentaje, días y retorno estimado. Su informe usa códigos temporales. Las vistas de perfil, tratamientos, diagnósticos, notas, pruebas y seguro quedan fuera de esa proyección. El cambio de modo exige la frase. El bloqueo vuelve al acceso clínico.
+El técnico recibe una proyección con nombre abreviado, categoría, semáforo, fase, porcentaje, días y retorno estimado. Se incluye un indicador de lesión abierta y totales de lesiones con baja por mes y categoría. La fecha de nacimiento y la posición quedan fuera de la copia técnica. Los botones de categoría son filtros y permiten cambiar a otras categorías. Su informe usa códigos temporales. Las vistas de perfil, tratamientos, diagnósticos, notas, pruebas y seguro quedan fuera de esa proyección. El cambio de modo exige la frase. El bloqueo vuelve al acceso clínico.
 
 Cada dispositivo guarda esa vista cifrada con una clave independiente, protegida por el PIN técnico y también por la clave clínica para poder actualizarla. El PIN técnico solo descifra la copia reducida. Se regenera al guardar o sincronizar como kinesiólogo. Un ingreso técnico directo no descifra la ficha. Sus eventos locales se incorporan a la bitácora al siguiente ingreso clínico ordinario.
 

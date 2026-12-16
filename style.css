@@ -25,3 +25,13 @@ nav{overflow-x:auto;justify-content:flex-start}nav button{min-width:92px}button,
 
 
 .roles{display:grid;gap:14px;margin-top:24px}.roles button{display:flex;align-items:center;justify-content:center;gap:12px;font-size:18px;min-height:64px}.roles svg{width:24px;height:24px}.gate .roles button:not(.primary){background:#142d50;color:#fff;border-color:#6983a4}nav button{min-width:0;flex:1;overflow-wrap:anywhere}@media(min-width:800px){nav button{max-width:210px}}
+
+.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px;margin:12px 0}
+.teams button,.teamSwitch summary{min-height:50px;font-size:16px;font-weight:700}
+.teamSwitch summary{padding:15px 0;cursor:pointer}
+.signals button.signal{display:block;text-align:left;min-height:88px;border:2px solid transparent;font-size:15px;line-height:1.3}
+.signals .s0{color:white;background:#a32534}
+.signals .s1{color:#2b2002;background:#ffce3d}
+.signals .s2{color:white;background:#086442}
+.signals .signal.selected{outline:3px solid currentColor;outline-offset:-6px}
+.signals .signal b{margin-top:5px}

@@ -9,7 +9,7 @@ export function validate(d){
  const original=d;d=live(d);const seen=new Set(),once=(k,m)=>{check(!seen.has(k),m);seen.add(k)},date=x=>check(/^\d{4}-\d\d-\d\d$/.test(x)&&plus(x,0)===x&&x<=today(),'Revisa las fechas. No se admiten fechas futuras.')
  const {players:p,cases:c,settings:{lists:l}}=d
  check(l.cats.length&&l.tx.length&&Object.keys(l.dx).length&&l.cats.every(x=>typeof x==="string"&&x.trim())&&new Set(l.cats).size===l.cats.length,'Revisa las listas')
- for(let a of vals(p)){check(/^\p{L}+(?:[- ]\p{L}+)* [\p{L}]\.$/u.test(a.name)&&categories(d).includes(a.cat),'Usa solo un nombre e inicial, por ejemplo Bruno M.');once('p'+norm(a.name)+a.cat,'Nombre e inicial repetidos en esa categoría. Revisa la nómina.')}
+ for(let a of vals(p)){if(a.birth)date(a.birth);check(/^\p{L}+(?:[- ]\p{L}+)* [\p{L}]\.$/u.test(a.name)&&categories(d).includes(a.cat),'Usa solo un nombre e inicial, por ejemplo Bruno M.');once('p'+norm(a.name)+a.cat,'Nombre e inicial repetidos en esa categoría. Revisa la nómina.')}
  let last={}
  for(let a of vals(c).sort((a,b)=>a.start.localeCompare(b.start))){
  date(a.start);check(p[a.player]&&categories(d).includes(a.cat)&&a.dx&&a.group,'Revisa jugador, categoría y diagnóstico')
@@ -23,17 +23,22 @@ export function validate(d){
  for(const x of vals(d.exposure)){date(x.date);check(categories(d).includes(x.cat)&&+x.min>0&&+x.count>0&&Number.isInteger(+x.count),'Exposición inválida')}
  let starts=new Set()
  for(let a of vals(d.visits).sort((a,b)=>a.date.localeCompare(b.date)||Number(b.type===types[0])-Number(a.type===types[0]))){
- date(a.date);check(c[a.episode]&&a.number.trim()&&types.includes(a.type),'Revisa solicitud, lesión y tipo de visita');once('v'+norm(a.number),'Solicitud repetida')
- if(!starts.has(a.episode))check(a.type===types[0],'La primera visita debe ser sala de urgencias')
- starts.add(a.episode)}
+ date(a.date);check(p[a.player]&&a.number.trim()&&types.includes(a.type),'Revisa solicitud, jugador y tipo de visita');once('v'+norm(a.number),'Solicitud repetida')
+ if(!starts.has(a.player))check(a.type===types[0],'La primera visita debe ser sala de urgencias')
+ starts.add(a.player)}
  return original
 }
 export const women=['Sub-16 femenina','Sub-19 femenina']
 export function categories(d){return [...new Set([...d.settings.lists.cats,...(d.settings.custom?[]:women),...(d.settings.retired||[])])]}
+// Las solicitudes antiguas conservan su referencia original en el diario cifrado.
+export function visitPlayer(d,v){
+ const ep=d.cases[v.episode],player=v.player||ep?.player
+ return {...v,player,cat:v.cat||ep?.cat||d.players[player]?.cat}
+}
 export function live(d){
  const keep=(t,test)=>Object.fromEntries(Object.entries(t||{}).filter(([,x])=>!x.void&&test(x)))
  const cases=keep(d.cases,()=>true)
- return {...d,cases,sessions:keep(d.sessions,x=>!d.cases[x.episode]?.void),visits:keep(d.visits,x=>!d.cases[x.episode]?.void)}
+ return {...d,cases,sessions:keep(d.sessions,x=>!d.cases[x.episode]?.void),visits:Object.fromEntries(vals(d.visits).filter(x=>!x.void&&(x.player||!d.cases[x.episode]?.void)).map(x=>[x.id,visitPlayer(d,x)]))}
 }
 export function migrate(s){
  check(s&&(!s.schema||s.schema<=4)&&s.data?.settings?.lists&&['players','sessions','cases','visits'].every(t=>s.data[t]&&typeof s.data[t]==='object'&&!Array.isArray(s.data[t])),'Respaldo incompatible')
@@ -62,7 +67,7 @@ export function demo(){
 }
 export function report(d,year,month='',cat=''){
  d=live(d);let from=year+'-'+(month||'01')+'-01',to=month?plus(plus(from,32).slice(0,7)+'-01',0):(+year+1)+'-01-01'
- let fits=a=>!cat||a.cat===cat,inDate=x=>x>=from&&x<to,all=vals(d.cases).filter(fits),news=all.filter(a=>inDate(a.start)),filter=a=>fits(d.cases[a.episode]),annual=vals(d.sessions).filter(a=>filter(a)&&a.date.startsWith(year)),sessions=annual.filter(a=>inDate(a.date)),visits=vals(d.visits).filter(a=>filter(a)&&inDate(a.date))
+ let fits=a=>!cat||a.cat===cat,inDate=x=>x>=from&&x<to,all=vals(d.cases).filter(fits),news=all.filter(a=>inDate(a.start)),filter=a=>fits(d.cases[a.episode]),annual=vals(d.sessions).filter(a=>filter(a)&&a.date.startsWith(year)),sessions=annual.filter(a=>inDate(a.date)),visits=vals(d.visits).filter(a=>fits(a)&&inDate(a.date))
  let days=all.reduce((s,a)=>{let end=a.end||plus(today(),1);return s+Math.max(0,diff(a.start>from?a.start:from,end<to?end:to))},0)
  return {from,to,sessions,news,days,visits,players:new Set(sessions.map(a=>d.cases[a.episode].player)).size,episodes:new Set(sessions.map(a=>a.episode)).size,surgeries:visits.filter(a=>a.type==='Cirugía').length,annual,closed:news.filter(a=>a.end).sort((a,b)=>diff(a.start,a.end)-diff(b.start,b.end))}
 }

@@ -108,7 +108,7 @@ function coachGate(){
 }
 async function showTeam(cipher){
  dtKey=cipher;dtView=await open(dtKey,vault.dt.view)
- technical=dtView.players;cats=dtView.categories;search=cat=color='';tech=true;auth=null
+ technical=dtView.players;cats=dtView.categories;search=cat=color='';showAll=false;tech=true;auth=null
  k=d=l=state=null;submit=null
  dlg.close();dlg.replaceChildren();app.replaceChildren()
  technicalHome()
@@ -132,9 +132,9 @@ async function coachSettings(reset=false){
 function start(){recovery=null;last=Date.now();navigator.storage?.persist?.().catch(()=>{});render()}
 async function persist(next){let record={...vault,payload:await seal(k,next)};if(record.dt){
  const dtCipher=await key(raw(await open(k,record.dt.link)))
- record.dt={...record.dt,view:await seal(dtCipher,{players:reduced(live(next.data)),categories:categories(next.data),at:Date.now(),log:[]})}
+ record.dt={...record.dt,view:await seal(dtCipher,{players:reduced(live(next.data)),totals:injuryTotals(live(next.data)),categories:teamCategories(next.data),at:Date.now(),log:[]})}
  }
- await write(record);vault=record;state=next;d=live(state.data);cats=categories(d);l={...d.settings.lists,cats:cats.filter(c=>!d.settings.retired?.includes(c))};if(search){const players=Object.fromEntries(Object.entries(d.players).filter(([,p])=>matches(p)));const cases=Object.fromEntries(Object.entries(d.cases).filter(([,x])=>players[x.player]));const subset=t=>Object.fromEntries(Object.entries(t).filter(([,x])=>cases[x.episode]));d={...d,players,cases,sessions:subset(d.sessions),visits:subset(d.visits)}}}
+ await write(record);vault=record;state=next;d=live(state.data);cats=categories(d);l={...d.settings.lists,cats:cats.filter(c=>!d.settings.retired?.includes(c))};if(search){const players=Object.fromEntries(Object.entries(d.players).filter(([,p])=>matches(p)));const cases=Object.fromEntries(Object.entries(d.cases).filter(([,x])=>players[x.player]));const subset=t=>Object.fromEntries(Object.entries(t).filter(([,x])=>cases[x.episode]));d={...d,players,cases,sessions:subset(d.sessions),visits:Object.fromEntries(Object.entries(d.visits).filter(([,v])=>players[v.player]))}}}
 function lock(){auth=null;state=k=d=l=submit=prepared=recovery=null;dlg.close();dlg.innerHTML='';app.innerHTML='';location.reload()}
 async function update(fn){
  let data=structuredClone(state.data);fn(data)
@@ -185,14 +185,14 @@ function daily(){
  const rows=vals(d.sessions).filter(x=>x.date===when),t=[...new Set([...l.tx,...rows.flatMap(x=>x.tx)])]
  return '<h1>Registro diario</h1>'+shortcuts()+date('when','Fecha de atención',when)+panel(rows.length+' jugadores atendidos','<div class="scroll"><table><thead><tr>'+['Jugador','Categoría','Diagnóstico','Inicio','Alta','Días de baja',...t,'Notas'].map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(x=>{let a=d.cases[x.episode];return '<tr><td>'+btn('edit:'+x.id,name(a.player))+'</td>'+[a.cat,a.dx,fmt(a.start),fmt(a.end),duration(a)].map(z=>'<td>'+esc(z)+'</td>').join('')+t.map(z=>'<td class="mark">'+(x.tx.includes(z)?'x':'')+'</td>').join('')+'<td>'+esc(x.notes)+'</td></tr>'}).join('')+'</tbody></table></div>'+mute('Toca el nombre para editar. Desliza la tabla para ver todos los tratamientos.'))+active()+panel('Historial',vals(d.sessions).sort((a,b)=>b.date.localeCompare(a.date)).map(x=>line(fmt(x.date)+' · '+name(d.cases[x.episode].player),esc(x.tx.join(', ')),btn('edit:'+x.id,'Editar'))).join('')||none)
 }
-function insurance(){return '<h1>Uso de seguro</h1>'+shortcuts()+'<br>'+panel('Solicitudes por fecha',ordered(vals(d.visits)).map(a=>line(fmt(a.date)+' · '+name(d.cases[a.episode].player),'N.º '+esc(a.number)+' · '+esc(a.type)+'<br>'+esc(a.facility||'')+mute(esc(visitNotes(a)))+mute(esc(a.closed||'Pendiente')+' · Documentación '+esc(a.docs||'pendiente')),actions(btn('visit:'+a.id,'Editar'),btn('record:'+d.cases[a.episode].player,'Historial')))).join('')||none)}
+function insurance(){return '<h1>Uso de seguro</h1>'+shortcuts()+'<br>'+panel('Solicitudes por fecha',ordered(vals(d.visits)).map(a=>line(fmt(a.date)+' · '+name(a.player),'N.º '+esc(a.number)+' · '+esc(a.type)+'<br>'+esc(a.facility||'')+mute(esc(visitNotes(a)))+mute(esc(a.closed||'Pendiente')+' · Documentación '+esc(a.docs||'pendiente')),actions(btn('visit:'+a.id,'Editar'),btn('record:'+a.player,'Historial')))).join('')||none)}
 function settingsPage(){
  return '<h1>Configuración</h1><div class="grid">'+panel('Nóminas por categoría','<div class="row"><img class="shirt" src="camiseta.webp" alt="Camiseta de San Luis">'+btn('player','＋ Agregar jugador','primary')+'</div><label>Importar nómina TXT<input id="roster" type="file" accept=".txt,text/plain"></label>'+btn('template','Descargar ejemplo TXT')+mute('Nombre, apellido y categoría. Solo se guarda la inicial del apellido.')+cats.map(c=>{let ps=allPlayers().filter(a=>a.cat===c);return '<details><summary>'+c+' · '+ps.length+'</summary>'+ps.map(a=>line(esc(a.name),'',btn('player:'+a.id,'Editar'))).join('')+'</details>'}).join('')+'<details><summary>Inactivos · '+(vals(d.players).length-allPlayers().length)+'</summary>'+vals(d.players).filter(p=>p.active===false).map(p=>line(esc(p.name),esc(p.cat),btn('player:'+p.id,'Editar'))).join('')+'</details>')+panel('Cuenta y apariencia',actions(btn('theme','Tema '+(document.documentElement.classList.contains('dark')?'claro':'oscuro')),btn('lock','Bloquear'),btn('lists','Editar listas'),btn('protocol','Protocolo y catálogos'),btn('season','Cambiar temporada'),btn('removed','Anulados'),btn('audit','Bitácora'),btn('showkey','Ver clave de recuperación'),btn('bio','Activar Face ID / Touch ID'),btn('rotate','Rotar clave'),btn('relink','Vincular clave nueva'),btn('compact','Compactar Drive'))+'<hr>'+field('client','ID de cliente de Google',localStorage.client||'','text','placeholder="…apps.googleusercontent.com"')+actions(btn('connect','Conectar Google','primary'),btn('technical','Modo D.T.','deep'),btn('sync','Sincronizar'),btn('out','Cerrar sesión de Google'))+mute('Respaldo semanal al sincronizar. Último respaldo: '+(state.backup?new Date(state.backup).toLocaleDateString('es-CL'):'ninguno')))+panel('Archivos',actions(btn('print','Informes PDF'),btn('xlsx','Excel'),btn('csv','CSV diario'),btn('csvS','CSV seguro'),btn('backup','Respaldo cifrado'))+'<label>Importar Excel, CSV o respaldo<input type="file" id="file" accept=".xlsx,.csv,.json"></label>'+mute('Excel y CSV se descargan sin cifrado.'))+panel('Sincronización',indicator()+'<p>'+state.queue.length+' cambios pendientes</p><div id="compare"></div>'+mute('Versión 4.1 · Última sincronización correcta '+(state.lastSync?new Date(state.lastSync).toLocaleString('es-CL'):'sin confirmar'))+(state.issue?'<p class="warning">'+esc(state.issue)+'</p>':'')+state.conflicts.map((x,j)=>line('Conflicto '+(j+1),esc(x.reason),btn('resolve:'+j,'Revisar'))).join('')+mute(state.history.length+' versiones archivadas en el respaldo local'))+'</div>'
 }
 function indicator(){return !navigator.onLine?'Sin conexión · guardado en este dispositivo'+(state.queue.length?' · '+state.queue.length+(state.queue.length===1?' cambio pendiente':' cambios pendientes'):''):state.sample?'Demostración':state.conflicts.length?'Revisar conflictos':status||(!auth?'Conectar Google'+(state.queue.length?' · '+state.queue.length:''):state.queue.length?state.queue.length+(state.queue.length===1?' cambio pendiente':' cambios pendientes'):'Sincronizado')}
 function render(){
  if(tech)return technicalHome()
- d=live(state.data);cats=categories(d);l={...d.settings.lists,cats:cats.filter(c=>!d.settings.retired?.includes(c))};if(search){const players=Object.fromEntries(Object.entries(d.players).filter(([,p])=>matches(p)));const cases=Object.fromEntries(Object.entries(d.cases).filter(([,x])=>players[x.player]));const subset=t=>Object.fromEntries(Object.entries(t).filter(([,x])=>cases[x.episode]));d={...d,players,cases,sessions:subset(d.sessions),visits:subset(d.visits)}}
+ d=live(state.data);cats=categories(d);l={...d.settings.lists,cats:cats.filter(c=>!d.settings.retired?.includes(c))};if(search){const players=Object.fromEntries(Object.entries(d.players).filter(([,p])=>matches(p)));const cases=Object.fromEntries(Object.entries(d.cases).filter(([,x])=>players[x.player]));const subset=t=>Object.fromEntries(Object.entries(t).filter(([,x])=>cases[x.episode]));d={...d,players,cases,sessions:subset(d.sessions),visits:Object.fromEntries(Object.entries(d.visits).filter(([,v])=>players[v.player]))}}
  app.innerHTML='<header><div class="brand"><img src="escudo.png" alt=""><div>Clínica SLQ<small>San Luis de Quillota</small></div></div><div class="actions">'+btn('status','● '+esc(indicator()),'status')+btn('lock',icon(5)+'<span class="sr">Bloquear</span>')+'</div></header><nav>'+[...pages,'Plantel'].map((a,j)=>btn('page:'+j,icon(j)+a,j===page?'active':'')).join('')+'</nav><div class="wrap"><div id="risks"></div>'+searchBar()+(state.sample?'<div class="warning row">Datos ficticios'+btn('clear','Salir de la demo')+'</div>':'')+(state.conflicts.length?'<div class="warning">Hay versiones por revisar en Configuración.</div>':'')+[summary,daily,insurance,settingsPage,home][page]()+'</div>';if(page===3)compare();risk()
 }
 async function compare(){
@@ -211,7 +211,7 @@ function session(id,existing){
  (ep?'<p>'+esc(label(ep))+'</p>':select('player','Jugador de la nómina',[['','Selecciona jugador'],...allPlayers().sort((a,b)=>a.name.localeCompare(b.name)).map(a=>[a.id,a.name+' · '+a.cat])])+'<div id="current"></div>')+
  (first?mute('Inicio · '+fmt(ep.start)):date('date','Fecha',x?.date||(page===1?when:today())))+
  (!ep||first?'<div id="diagnosis">'+select('dx','Diagnóstico específico',[...new Set([...Object.keys(l.dx),...(ep?[ep.dx]:[])])],ep?.dx)+'</div>':'')+
- (first?date('end','Alta opcional',ep.end,true):'')+(first||!ep?episodeFields(ep):'')+'<h3>Tratamientos</h3><div class="choices">'+choices.map(v=>'<label><input type="checkbox" name="tx" value="'+esc(v)+'" '+(x?.tx.includes(v)?'checked':'')+'>'+esc(v)+'</label>').join('')+'</div>'+rehab(ep,x)+notes(x),'Guardar atención',async(a,form)=>{
+ (first?date('end','Alta opcional',ep.end,true):'')+(first||!ep?episodeFields(ep):'')+'<h3>Tratamientos</h3><div class="choices">'+choices.map(v=>'<label><input type="checkbox" name="tx" value="'+esc(v)+'" '+(x?.tx.includes(v)?'checked':'')+'>'+esc(v)+'</label>').join('')+'</div>'+rehab(ep,x)+notes(x)+(x?btn('void:sessions:'+x.id,'Eliminar atención','danger'):''),'Guardar atención',async(a,form)=>{
  let t=form.getAll('tx');check(t.length,'Marca al menos un tratamiento')
  let date=x&&first?x.date:a.date,active=ep||vals(d.cases).find(b=>b.player===a.player&&!b.end)
  await update(data=>{
@@ -235,11 +235,17 @@ function session(id,existing){
 }
 function player(id){
  let p=d.players[id]
- dialog(p?'Editar jugador':'Agregar jugador',field('name','Nombre e inicial de apellido',p?.name||'','text','required placeholder="Ej. Diego M."')+select('cat','Categoría',[...new Set([...l.cats,...(p?[p.cat]:[])])],p?.cat)+select('consent','Autorización del apoderado',['Sin registrar','Sí','No'],p?.consent)+date('consentDate','Fecha de autorización',p?.consentDate||'',true)+select('state','Estado',['Activo','Inactivo'],p?.active===false?'Inactivo':'Activo'),'Guardar en nómina',a=>update(data=>{let k=id||uid();data.players[k]={...p,consent:a.consent,consentDate:a.consentDate,id:k,name:a.name.trim().replace(/\.?$/,'.'),cat:a.cat,active:a.state==='Activo'}}))
+ dialog(p?'Editar jugador':'Agregar jugador',field('name','Nombre e inicial',p?.name||'','text','required placeholder="Ej. Diego M."')+select('cat','Categoría',[...new Set([...l.cats,...(p?[p.cat]:[])])],p?.cat)+date('birth','Fecha de nacimiento',p?.birth||'',true)+field('position','Posición',p?.position||'','text','maxlength="45" placeholder="Ej. Lateral derecho"')+select('consent','Autorización del apoderado',['Sin registrar','Sí','No'],p?.consent)+date('consentDate','Fecha de autorización',p?.consentDate||'',true)+select('state','Estado',['Activo','Inactivo'],p?.active===false?'Inactivo':'Activo'),'Guardar en nómina',a=>update(data=>{let k=id||uid();data.players[k]={...p,birth:a.birth,position:a.position.trim(),consent:a.consent,consentDate:a.consentDate,id:k,name:a.name.trim().replace(/\.?$/,'.'),cat:a.cat,active:a.state==='Activo'}}))
 }
-function request(id){
- let x=d.visits[id];check(vals(d.cases).length,'Primero registra una atención para vincular el seguro.')
- dialog(x?'Editar solicitud':'Nueva solicitud',select('episode','Jugador y episodio',[['','Selecciona un episodio'],...vals(d.cases).sort((a,b)=>b.start.localeCompare(a.start)).map(a=>[a.id,label(a)])],x?.episode)+field('number','N.º de solicitud',x?.number)+date('date','Fecha de visita',x?.date)+select('type','Tipo de atención',types,x?.type)+field('facility','Establecimiento',x?.facility,'text','maxlength="150" placeholder="Clínica u hospital"')+select('closed','Estado',['Pendiente','Cerrada'],x?.closed)+select('docs','Documentación',['Pendiente','Completa','No corresponde'],x?.docs)+field('control','Próximo control',x?.control,'date','')+notes({notes:visitNotes(x)}),'Guardar solicitud',a=>update(data=>{let k=id||uid();data.visits[k]={...a,id:k,number:a.number.trim()}}))
+function request(id,person){
+ const x=d.visits[id],selected=x?.player||person
+ const people=vals(d.players).filter(p=>p.active!==false||p.id===selected).sort((a,b)=>a.name.localeCompare(b.name,'es'))
+ check(people.length,'Agrega un jugador a la nómina antes de registrar el seguro.')
+ dialog(x?'Editar solicitud':'Nueva solicitud',select('insured','Jugador de la nómina',[['','Selecciona jugador'],...people.map(p=>[p.id,p.name+' · '+p.cat])],selected)+field('number','N.º de solicitud',x?.number)+date('date','Fecha de visita',x?.date)+select('type','Tipo de atención',types,x?.type)+field('facility','Establecimiento',x?.facility,'text','maxlength="150" placeholder="Clínica u hospital"')+select('closed','Estado',['Pendiente','Cerrada'],x?.closed)+select('docs','Documentación',['Pendiente','Completa','No corresponde'],x?.docs)+field('control','Próximo control',x?.control,'date','')+notes({notes:visitNotes(x)})+(x?btn('void:visits:'+x.id,'Eliminar solicitud','danger'):''),'Guardar solicitud',a=>update(data=>{
+ const k=id||uid(),{insured:player,...fields}=a
+ data.visits[k]={...fields,player,cat:x?.player===player?x.cat:data.players[player].cat,id:k,number:a.number.trim()}
+ }))
+ if(selected&&!x)dlg.querySelector('[name=insured]').dispatchEvent(new Event('change',{bubbles:true}))
 }
 function lists(){
  dialog('Editar listas','<p>Una opción por línea. Para diagnósticos, separa el nombre y el grupo con |.</p>'+['cats','tx','dx'].map((n,j)=>'<label>'+['Categorías activas','Tratamientos','Diagnóstico | Grupo'][j]+'<textarea required name="'+n+'">'+esc((j===2?Object.entries(l.dx).map(a=>a.join(' | ')):l[n]).join('\n'))+'</textarea></label>').join(''),'Guardar listas',a=>update(data=>{
@@ -270,7 +276,17 @@ async function runSync(){
 }
 async function click(cmd){
  let [op,id]=cmd.split(':')
- if(tech&&!['leave','close','lock','print','emit','meaning'].includes(op))return
+ if(tech&&!['team','signal','leave','close','lock','print','emit','meaning'].includes(op))return
+ if(op==='team'){
+ cat=cats[Number(id)]||'';color='';search='';showAll=id==='all';render();return
+ }
+ if(op==='signal'){
+ const target=colors[Math.min(2,Number(id))]
+ color=color===target?'':target
+ render()
+ document.querySelector('#teamList')?.scrollIntoView({block:'nearest'})
+ return
+ }
  if(op==='print')return reports()
  if(op==='close'){dlg.close();dlg.replaceChildren();setTimeout(runSync,100);return}
  if(op==='lock'){lock();return}
@@ -318,7 +334,7 @@ async function click(cmd){
  if(op==='showkey')return protectedAction('Ver clave de recuperación',reveal)
  if(op==='bio')return protectedAction('Activar biometría',async secret=>{authorizing=true;try{vault.bio=await register(secret);await persist(state)}finally{authorizing=false}})
  if(op==='audit')return dialog('Bitácora',vals(d.audit).sort((a,b)=>b.at.localeCompare(a.at)).map(x=>'<details><summary>'+esc(x.actor+' · '+x.action+' · '+new Date(x.at).toLocaleString('es-CL'))+'</summary><pre>'+esc(JSON.stringify(x.before,null,2))+'</pre></details>').join('')||none)
- if(op==='page'||op==='status'){search="";cat="";page=op==='status'?3:+id;render();scrollTo(0,0);return}
+ if(op==='page'||op==='status'){search="";cat="";showAll=false;color='';page=op==='status'?3:+id;render();scrollTo(0,0);return}
  if(op==='void')return annul(id,cmd.split(':')[2])
  if(op==='removed')return removed()
  if(op==='record')return record(id)
@@ -335,7 +351,8 @@ async function click(cmd){
  if(op==='new')return session()
  if(op==='continue')return session(id)
  if(op==='edit')return session(null,id)
- if(op==='visit'||op==='request')return request(id)
+ if(op==='visit')return request(id)
+ if(op==='request')return request(null,id)
  if(op==='template')return download('nomina-ejemplo.txt',template)
  if(op==='player')return player(id)
  if(op==='protocol')return protocol()
@@ -366,8 +383,8 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('change',async e=>{
  let a=e.target
  if(a.name==='client'){localStorage.client=a.value.trim();return}
- if(a.name==='episode'){
- const first=!vals(d.visits).some(x=>x.episode===a.value)
+ if(a.name==='insured'){
+ const first=!vals(d.visits).some(x=>x.player===a.value)
  $('[name=type]').value=first?types[0]:types[1]
  return
  }
@@ -468,13 +485,27 @@ function wireRehab(ep={},x={}){
 }
 
 
-let color='',search='',tech=false
+let color='',search='',tech=false,showAll=false
 const matches=p=>!search||norm(p.name).includes(norm(search))
 const searchBar=()=>'<input type="search" id="search" value="'+esc(search)+'" placeholder="Buscar por nombre" aria-label="Buscar por nombre">'
+function teamCategories(data){
+ const used=new Set(activePlayers(data).map(p=>p.cat))
+ return categories(data).filter(c=>used.has(c)||!data.settings.retired?.includes(c))
+}
+function injuryTotals(data){
+ const totals=new Map()
+ for(const a of vals(data.cases)){
+ if(a.kind==='Enfermedad'||a.loss===false)continue
+ const month=a.start.slice(0,7),key=JSON.stringify([month,a.cat])
+ const record=totals.get(key)||{month,cat:a.cat,count:0}
+ record.count++;totals.set(key,record)
+ }
+ return [...totals.values()]
+}
 function reduced(data){
  return activePlayers(data).map(p=>{
  const {a,g,color}=availability(data,p)
- return {name:p.name,cat:p.cat,color,phase:g?.phase||0,days:a?duration(a):0,eta:a?.eta||'',percent:g?.percent||0}
+ return {name:p.name,cat:p.cat,color,injury:!!a&&a.kind!=='Enfermedad',phase:g?.phase||0,days:a?duration(a):0,eta:a?.eta||'',percent:g?.percent||0}
  })
 }
 const colors=['Baja','Limitado','Disponible']
@@ -483,11 +514,21 @@ function home(){
  let list=tech?technical:reduced(d).map((p,i)=>({...p,player:allPlayers()[i]}))
  list=list.filter(p=>(!cat||p.cat===cat)&&matches(p)).sort((a,b)=>colors.indexOf(a.color)-colors.indexOf(b.color))
  let count=(items,c)=>items.filter(p=>p.color===c).length
- return '<h1>Disponibilidad del plantel</h1>'+ (tech?actions(btn('leave','Cambiar perfil'),btn('print','Informe técnico'),btn('lock','Bloquear')):shortcuts()+btn('pending','Pendientes · '+reminders().length,'pending'))+
- '<div class="filters"><select aria-label="Categoría" id="cat">'+options([['','Todas'],...cats],cat)+'</select><select id="color" aria-label="Estado">'+options([['','Todos'],...colors],color)+'</select></div>'+
- '<div class="cards">'+[...colors,'Disponibilidad'].map((c,i)=>'<div class="metric">'+c+btn('meaning','ⓘ')+'<b>'+ (i===3?(list.length?Math.round(100*count(list,colors[2])/list.length)+' %':'—'):count(list,c))+'</b></div>').join('')+'</div>'+
- '<details><summary>Totales por categoría</summary>'+cats.map(c=>{let ps=list.filter(p=>p.cat===c);return ps.length?line(esc(c),colors.map(z=>z+' '+count(ps,z)).join(' · '),Math.round(100*count(ps,colors[2])/ps.length)+' %'):''}).join('')+'</details>'+
- '<div class="grid">'+list.filter(p=>!color||p.color===color).map(p=>{
+ const groups=tech?cats:teamCategories(state.data)
+ const title='<h1>Disponibilidad del plantel</h1>'+(tech?actions(btn('leave','Cambiar perfil'),btn('print','Informes PDF','deep'),btn('lock','Bloquear')):shortcuts()+btn('pending','Pendientes · '+reminders().length,'pending'))
+ const picker='<div class="teams">'+groups.map(c=>btn('team:'+cats.indexOf(c),esc(c),c===cat?'primary':'deep')).join('')+btn('team:all','Todas',showAll?'primary':'')+'</div>'
+ if(!cat&&!showAll&&!search)return title+'<h2>Elige una categoría</h2>'+picker
+ const filtered=list.filter(p=>!color||p.color===color)
+ const available=count(list,colors[2])
+ const labels=['Baja','Limitados','Disponibles','Disponibilidad']
+ return title+'<details class="teamSwitch"><summary>'+esc(cat||'Todas las categorías')+' · Cambiar categoría</summary>'+picker+'</details>'+
+ '<div class="cards signals">'+labels.map((label,i)=>{
+ const target=Math.min(i,2)
+ const value=i===3?(list.length?Math.round(100*available/list.length)+' %':'—'):count(list,colors[i])
+ return btn('signal:'+i,label+'<b>'+value+'</b>','metric signal s'+target+(color===colors[target]?' selected':''))
+ }).join('')+'</div>'+
+ '<div class="row"><h2>'+esc(color||'Plantel')+' · '+filtered.length+'</h2>'+actions(color?btn('signal:'+colors.indexOf(color),'Ver todos'):'',btn('meaning','ⓘ'))+'</div>'+
+ '<div id="teamList" class="grid">'+(filtered.length?'':mute('Sin jugadores para este filtro.'))+filtered.map(p=>{
  let a=p.player&&availability(d,p.player).a,g=a&&progress(d,a)
  return '<article class="panel" style="border-left:5px solid '+trendColors[colors.indexOf(p.color)]+'"><div class="row"><b>'+esc(p.name)+' · '+esc(p.cat)+'</b><strong>'+esc(p.color)+'</strong></div>'+
  (a?esc(a.dx):'')+(p.phase?'<p>'+p.days+' días · Fase '+p.phase+' · '+p.percent+' %</p><progress value="'+p.percent+'" max="100"></progress>'+mute('Retorno estimado '+fmt(p.eta)):'')+
@@ -541,13 +582,16 @@ function timeline(a,anonymous=false){
  events.push({date:s.date,title:'Kinesiología · '+esc(s.tx.join(', ')),detail:anonymous?'':[
  s.phase?'Fase '+s.phase:'',...(s.criteria||[]).map(esc),s.reason&&esc(s.reason),tests,s.rest&&'Reposo '+esc(s.rest),s.pain&&'Actividad '+esc(s.pain),s.rpe&&'RPE '+esc(s.rpe),s.minutes&&esc(s.minutes)+' min',esc(s.notes)].filter(Boolean).join(' · '),edit:btn('edit:'+s.id,'Editar')+btn('void:sessions:'+s.id,'Anular')})
  }
- for(let v of vals(d.visits).filter(x=>x.episode===a.id))events.push({date:v.date,title:esc(v.type),type:v.type,detail:anonymous?'':['N.º '+esc(v.number),esc(v.facility),esc(visitNotes(v)),esc(v.closed||'Pendiente'),esc(v.docs)].join(' · '),edit:btn('visit:'+v.id,'Editar')+btn('void:visits:'+v.id,'Anular')})
  if(a.end)events.push({date:a.end,title:'Alta y retorno deportivo',detail:anonymous?'':esc(a.release?.join(', '))})
  return ordered(events).map(x=>line(fmt(x.date)+' · '+x.title,x.detail||'',anonymous?'':x.edit||'')).join('')
 }
+function insuranceHistory(id,editing=false){
+ const visits=ordered(vals(d.visits).filter(v=>v.player===id))
+ return visits.length?panel('Historial de seguro',visits.map(v=>line(fmt(v.date)+' · '+esc(v.type),'N.º '+esc(v.number)+' · '+esc(v.facility)+mute(esc(visitNotes(v))),editing?btn('visit:'+v.id,'Editar'):'')).join('')):''
+}
 function record(id){
  const p=d.players[id],episodes=vals(d.cases).filter(x=>x.player===id).sort((a,b)=>a.start.localeCompare(b.start))
- dialog(name(id)+' · '+esc(p.cat),actions(btn('player:'+id,'Ficha personal'),btn('request','Nueva solicitud'))+episodes.map(a=>{
+ dialog(name(id)+' · '+esc(p.cat),actions(btn('player:'+id,'Ficha personal'),btn('request:'+id,'Nueva solicitud'))+insuranceHistory(id,true)+episodes.map(a=>{
  const g=progress(d,a)
  return panel(esc(a.dx),mute(duration(a)+' días · Retorno estimado '+fmt(a.eta))+'<p>'+esc(g.title)+' · '+g.percent+' %</p>'+actions(btn('case:'+a.id,'Corregir episodio'),btn('void:cases:'+a.id,'Anular episodio'))+timeline(a))
  }).join(''))
@@ -556,15 +600,32 @@ function editCase(id){
  let a=d.cases[id]
  dialog('Corregir episodio',date('start','Inicio',a.start)+date('end','Alta y retorno',a.end,true)+field('dx','Diagnóstico',a.dx)+episodeFields(a)+field('justification','Motivo de corrección'),'Guardar',f=>update(z=>{
  const {justification,...fields}=f
- check(!vals(d.visits).some(v=>v.episode===id&&v.date<fields.start&&v.date>=a.start),'Hay visitas anteriores al inicio propuesto')
  Object.assign(z.cases[id],fields,{loss:f.loss==='Sí',dx:f.kind==='Enfermedad'?f.illness:f.dx,group:f.kind==='Enfermedad'?'Enfermedad':l.dx[f.dx]||f.dx,correction:justification})
  }))
 }
 function annul(table,id){
- const item=state.data[table][id],action=item.void?'Restaurar':'Anular'
- dialog(action+' registro',field('reason','Motivo obligatorio'),'Confirmar',a=>update(z=>{
+ const item=state.data[table][id]
+ const last=table==='sessions'&&!item.void&&vals(d.sessions).filter(x=>x.episode===item.episode).length===1
+ const label=item.void?'Restaurar registro':table==='visits'?'Eliminar solicitud':table==='sessions'?'Eliminar atención':'Anular episodio'
+ dialog(label,mute(last?'Es la única atención. También se anulará el episodio. El seguro se conserva.':item.void?'Se verificará que no haya duplicados.':'Puedes recuperar los registros eliminados desde Configuración → Anulados.')+field('reason','Motivo obligatorio'),'Confirmar',a=>update(z=>{
  check(a.reason.trim(),'Escribe un motivo')
  Object.assign(z[table][id],{void:!item.void,change:{reason:a.reason,date:new Date().toISOString(),status:item.void?'Vigente':'Anulado'}})
+ if((table==='cases'&&!item.void)||last){
+ const ep=z.cases[last?item.episode:id]
+ // Desvincula las visitas antiguas antes de anular su episodio clínico.
+ for(const v of vals(z.visits))if(v.episode===ep.id&&!v.player){
+ v.player=ep.player;v.cat=ep.cat;delete v.episode
+ }
+ }
+ if(table==='sessions'){
+ const episode=z.cases[item.episode]
+ if(last)Object.assign(episode,{void:true,change:{...z.sessions[id].change,session:id}})
+ if(item.void&&episode.void&&episode.change?.session===id)Object.assign(episode,{void:false,change:z.sessions[id].change})
+ }
+ if(table==='cases'&&item.void&&item.change?.session){
+ const session=z.sessions[item.change.session]
+ Object.assign(session,{void:false,change:z.cases[id].change})
+ }
  }))
 }
 function removed(){
@@ -576,7 +637,8 @@ const kinds=['Resumen mensual','Categoría y período','Jugador','Episodio','Enf
 function reports(){
  const now=today()
  dialog('Informes A4','<p class="warning">Contiene datos de salud de menores de edad. Controla quién recibe el PDF.</p>'+
- select('report','Informe',tech?['Disponibilidad']:kinds)+
+ select('report','Informe',tech?['Disponibilidad','Lesiones por categoría']:kinds)+
+ (tech?select('category','Categoría',[['','Todas'],...cats],cat).replace('required','')+field('year','Temporada de lesiones',now.slice(0,4),'number','required min="1901" max="9998"')+select('month','Mes de lesiones',[['','Temporada completa'],...months.map((m,i)=>[String(i+1).padStart(2,'0'),m])]).replace('required',''):'')+
  (tech?'':select('mode','Contenido',['Seudonimizado','Completo'])+select('person','Para ficha individual',vals(d.players).map(x=>[x.id,x.name+' · '+x.cat])).replace('required','')+optional('episode','Para episodio',vals(d.cases).map(x=>[x.id,label(x)]))+
  optional('category','Categoría (vacío para todas)',cats,cat)+field('year','Temporada',year,'number','required min="1901" max="9998"')+optional('month','Mes',months.map((m,i)=>[String(i+1).padStart(2,'0'),m]),month||now.slice(5,7))),
  'Imprimir / guardar PDF',async a=>{
@@ -601,7 +663,22 @@ function reportHTML(a,anon){
  const footer='<footer>Documento confidencial. Contiene datos de salud de menores de edad. Emisión '+fmt(today())+'</footer>'
  const row=(...xs)=>'<p>'+xs.map(esc).filter(Boolean).join(' · ')+'</p>'
  const roster=safe.map((p,i)=>!c||p.cat===c?row(anon?code(tech?i:Object.keys(d.players).indexOf(allPlayers()[i].id)):p.name,p.cat,p.color,p.days+' días','Fase '+p.phase,p.percent+' %',fmt(p.eta)):'').join('')
- if(tech||kind==='Disponibilidad'||kind==='Nómina')return header+roster+footer
+ if(tech){
+ const injury=kind==='Lesiones por categoría'
+ check(!injury||dtView.totals,'Pide al kinesiólogo que ingrese una vez para actualizar la vista del plantel.')
+ const groups=c?[c]:[...new Set([...cats,...(dtView.totals||[]).map(t=>t.cat)])]
+ const sections=groups.map(group=>{
+ const team=safe.filter(p=>p.cat===group)
+ const available=team.filter(p=>p.color===colors[2]).length
+ const total=(dtView.totals||[]).filter(t=>t.cat===group&&t.month.startsWith(y+(m?'-'+m:''))).reduce((n,t)=>n+t.count,0)
+ if(!team.length&&(!injury||!total))return ''
+ const detail=safe.map((p,i)=>p.cat===group&&(!injury||p.injury)?row(code(i),p.color,p.days+' días',p.phase?'Fase '+p.phase+' · '+p.percent+' %':'','Retorno estimado '+fmt(p.eta)):'').join('')
+ return '<h2>'+esc(group)+'</h2>'+row(...colors.map(s=>s+' · '+team.filter(p=>p.color===s).length),team.length?Math.round(100*available/team.length)+' % disponible':'')+
+ (injury?row('Lesiones nuevas con baja del período',total)+'<h3>Lesiones abiertas al corte · '+team.filter(p=>p.injury).length+'</h3>':'')+detail
+ }).join('')
+ return header+row('Disponibilidad al corte',new Date(dtView.at).toLocaleString('es-CL'))+(sections||'Sin registros')+footer
+ }
+ if(kind==='Disponibilidad'||kind==='Nómina')return header+roster+footer
  const r=clinical(d,y,m,c),ids=Object.keys(d.players)
  const who=id=>anon?code(ids.indexOf(id)):d.players[id].name
  const episodes=vals(d.cases).filter(e=>kind==='Jugador'?e.player===a.person:kind==='Episodio'?e.id===a.episode:(!c||e.cat===c)&&e.start>=r.from&&e.start<r.to&&(kind==='Enfermedades'?e.kind==='Enfermedad':e.kind!=='Enfermedad'))
@@ -610,13 +687,13 @@ function reportHTML(a,anon){
  const t=metrics(r)
  out=Object.entries(defs).map(([k,[title]])=>row(title,decimal(t[k]))).join('')+countBy(r.closed,x=>severity(duration(x))).map(x=>row(...x)).join('')+'<h2>Disponibilidad actual</h2>'+roster
  }else if(kind==='Seguro'){
- out=ordered(r.visits).map(v=>row(who(d.cases[v.episode].player),fmt(v.date),v.type,...(anon?[]:[v.number,v.facility,visitNotes(v)]))).join('')
+ out=ordered(r.visits).map(v=>row(who(v.player),fmt(v.date),v.type,...(anon?[]:[v.number,v.facility,visitNotes(v)]))).join('')
  }else if(kind==='Sesiones')out=ordered(r.sessions).map(s=>row(who(d.cases[s.episode].player),fmt(s.date),s.tx.join(', '),anon?'':s.notes)).join('')
  else if(kind==='Tratamientos'||kind==='Diagnósticos')out=countBy(kind==='Tratamientos'?r.sessions.flatMap(s=>s.tx):r.news.map(x=>x.group),x=>x).map(x=>row(...x)).join('')
  else if(kind==='Catálogos')out=[l.cats,l.tx,Object.keys(l.dx),...Object.keys(defaults).map(k=>config(d)[k])].map(xs=>row(...xs)).join('')
  else{
  check(kind!=='Episodio'||episodes.length,'Selecciona un episodio')
- out=(kind==='Jugador'&&!anon?row(d.players[a.person].name,d.players[a.person].cat,'Autorización',d.players[a.person].consent,fmt(d.players[a.person].consentDate)):'')+episodes.sort((a,b)=>a.start.localeCompare(b.start)).map(e=>{
+ out=(kind==='Jugador'&&!anon?insuranceHistory(a.person)+row(d.players[a.person].name,d.players[a.person].cat,'Autorización',d.players[a.person].consent,fmt(d.players[a.person].consentDate)):'')+episodes.sort((a,b)=>a.start.localeCompare(b.start)).map(e=>{
  const g=progress(d,e)
  return '<h2>'+esc(who(e.player))+' · '+esc(e.cat)+'</h2>'+row(anon?e.kind||'Lesión':e.dx,fmt(e.start),'Alta '+fmt(e.end),duration(e)+' días','Retorno estimado '+fmt(e.eta),'Fase '+g.phase,g.percent+' %')+
  timeline(e,anon)
@@ -640,7 +717,7 @@ function reminders(){
  }
  for(const s of vals(d.sessions))add('test'+s.id,d.cases[s.episode].player,'Test de seguimiento',s.follow)
  for(const v of vals(d.visits)){
- const p=d.cases[v.episode].player
+ const p=v.player
  if(v.closed!=='Cerrada')add('close'+v.id,p,'Solicitud sin cierre',v.date)
  if(!v.docs||v.docs==='Pendiente')add('doc'+v.id,p,'Documentación pendiente',v.date)
  add('control'+v.id,p,'Control médico',v.control)

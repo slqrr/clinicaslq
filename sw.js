@@ -1,4 +1,4 @@
-const VERSION='4.1.0'
+const VERSION='5.0.0'
 const cache='clinicaslq-'+VERSION
 self.addEventListener('message',event=>{if(event.data==='UPDATE')event.waitUntil(self.skipWaiting())})
 const files='./ index.html manifest.json style.css main.js core.js roster.js storage.js files.js sync.js escudo.png security.js clinical.js camiseta.webp ascenso.webp 192.png 512.png'.split(' ')
